@@ -3,6 +3,7 @@ import { AppState, StyleSheet, View } from "react-native";
 import { IconButton, Text } from "react-native-paper";
 import { bell, type BellItem } from "../../api/schoolErp";
 import { parentCampus, parentCirculars } from "../../api/school";
+import { lifeCounts, parentThreads } from "../../api/schoolLife";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Pressable } from "react-native";
 import { useSchoolAuth } from "../../context/SchoolAuthContext";
@@ -13,7 +14,7 @@ import { openSchoolScreen } from "../../school/schoolMenu";
 import { SCHOOL_GREEN, day } from "./schoolUi";
 
 const SEEN_KEY = "parentBusAlertsSeen";
-type ParentItem = { key: string; title: string; sub: string; section: "notices" | "bus" };
+type ParentItem = { key: string; title: string; sub: string; section: "notices" | "bus" | "messages" };
 
 /** Parents: unread homework / circulars / exam notices and today's bus alerts; tap to open that part of the home page. */
 function ParentBell() {
@@ -25,7 +26,7 @@ function ParentBell() {
 
   const load = useCallback(async () => {
     try {
-      const [posts, campus, seenRaw] = await Promise.all([parentCirculars().catch(() => []), parentCampus().catch(() => []), AsyncStorage.getItem(SEEN_KEY)]);
+      const [posts, campus, seenRaw, threads] = await Promise.all([parentCirculars().catch(() => []), parentCampus().catch(() => []), AsyncStorage.getItem(SEEN_KEY), parentThreads().catch(() => [])]);
       const seenIds = seenRaw ? (JSON.parse(seenRaw) as string[]) : [];
       setSeen(seenIds);
       const today = new Date().toISOString().slice(0, 10);
@@ -40,7 +41,10 @@ function ParentBell() {
         .flatMap((x) => x.bus.alerts)
         .filter((a) => a.at.slice(0, 10) === today)
         .map((a) => ({ key: `b${a.id}`, title: `🚌 ${a.routeName}: ${a.text}`, sub: new Date(a.at).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" }), section: "bus" }));
-      setItems([...alerts, ...unread]);
+      const msgs: ParentItem[] = threads
+        .filter((t) => t.unreadForParent > 0)
+        .map((t) => ({ key: `m${t.studentId}`, title: `💬 ${t.unreadForParent} new message${t.unreadForParent > 1 ? "s" : ""} from school`, sub: t.studentName ?? "", section: "messages" }));
+      setItems([...msgs, ...alerts, ...unread]);
     } catch {
       /* the bell is optional */
     }
@@ -57,7 +61,7 @@ function ParentBell() {
   }, [load]);
 
   // Bus alerts count until the bell is opened; notices count until they are read on the home page.
-  const count = items.filter((i) => i.section === "notices" || !seen.includes(i.key)).length;
+  const count = items.filter((i) => i.section !== "bus" || !seen.includes(i.key)).length;
   const openBell = () => {
     setOpen(true);
     const busKeys = items.filter((i) => i.section === "bus").map((i) => i.key);
@@ -67,9 +71,10 @@ function ParentBell() {
       void AsyncStorage.setItem(SEEN_KEY, JSON.stringify(next));
     }
   };
-  const go = (section: "notices" | "bus") => {
+  const go = (section: ParentItem["section"]) => {
     setOpen(false);
-    openSchoolScreen("SchoolHome", { section, at: Date.now() });
+    if (section === "messages") openSchoolScreen("ParentMessages");
+    else openSchoolScreen("SchoolHome", { section, at: Date.now() });
   };
 
   return (
@@ -109,18 +114,28 @@ function StaffBell() {
   const { theme } = useAppTheme();
   const c = theme.colors;
   const sid = school?.user.schoolId ?? "";
-  const allowed = !!school && school.user.role !== "parent" && sid !== "*" && (school.user.role === "superadmin" || school.permissions.includes("enquiries"));
+  const allowed = !!school && school.user.role !== "parent" && sid !== "*";
+  const enquiries = !!school && (school.user.role === "superadmin" || school.permissions.includes("enquiries"));
   const [data, setData] = useState<{ count: number; items: BellItem[] }>({ count: 0, items: [] });
+  const [life, setLife] = useState({ leaves: 0, messages: 0, submissions: 0 });
   const [open, setOpen] = useState(false);
 
   const load = useCallback(async () => {
     if (!allowed) return;
     try {
-      setData(await bell(sid));
+      const [b, l] = await Promise.all([enquiries ? bell(sid).catch(() => ({ count: 0, items: [] })) : { count: 0, items: [] }, lifeCounts(sid).catch(() => ({ leaves: 0, messages: 0, submissions: 0 }))]);
+      setData(b);
+      setLife(l);
     } catch {
       /* the bell is optional */
     }
-  }, [allowed, sid]);
+  }, [allowed, enquiries, sid]);
+  const total = data.count + life.leaves + life.messages + life.submissions;
+  const lifeRows = [
+    { n: life.leaves, text: "🗓️ Leave requests waiting", screen: "SchoolLeaves" },
+    { n: life.messages, text: "💬 Unread parent messages", screen: "SchoolMessages" },
+    { n: life.submissions, text: "📷 Homework photos to check", screen: "SchoolSubmissions" },
+  ].filter((r) => r.n > 0);
   useEffect(() => {
     void load();
     const id = setInterval(() => void load(), 120_000);
@@ -134,14 +149,19 @@ function StaffBell() {
   if (!allowed) return null;
   return (
     <View>
-      <IconButton icon={data.count ? "bell-ring" : "bell-outline"} iconColor="#fff" onPress={() => { setOpen(true); void load(); }} accessibilityLabel={`Notifications, ${data.count} new`} />
-      {data.count ? (
+      <IconButton icon={total ? "bell-ring" : "bell-outline"} iconColor="#fff" onPress={() => { setOpen(true); void load(); }} accessibilityLabel={`Notifications, ${total} new`} />
+      {total ? (
         <View style={styles.badge} pointerEvents="none">
-          <Text style={styles.badgeText}>{data.count > 9 ? "9+" : data.count}</Text>
+          <Text style={styles.badgeText}>{total > 9 ? "9+" : total}</Text>
         </View>
       ) : null}
-      <Sheet visible={open} title={`🔔 New enquiries (${data.count})`} onClose={() => setOpen(false)}>
-        {data.items.length ? (
+      <Sheet visible={open} title={`🔔 Notifications (${total})`} onClose={() => setOpen(false)}>
+        {lifeRows.map((r) => (
+          <Pressable key={r.screen} onPress={() => { setOpen(false); openSchoolScreen(r.screen); }} style={[styles.item, { borderColor: c.border }]}>
+            <Text style={{ color: c.text, fontWeight: "700" }}>{r.text} ({r.n})</Text>
+          </Pressable>
+        ))}
+        {!enquiries ? (lifeRows.length ? null : <Text style={{ color: c.textMuted }}>🎉 You are all caught up.</Text>) : data.items.length ? (
           data.items.map((e) => (
             <View key={e.id} style={[styles.item, { borderColor: c.border }]}>
               <Text style={{ color: c.text, fontWeight: "700" }}>
@@ -156,7 +176,7 @@ function StaffBell() {
         ) : (
           <Text style={{ color: c.textMuted }}>🎉 No new enquiries.</Text>
         )}
-        <PillButton
+        {enquiries ? <PillButton
           label="Open enquiries"
           icon="inbox-arrow-down"
           color={SCHOOL_GREEN}
@@ -165,7 +185,7 @@ function StaffBell() {
             openSchoolScreen("SchoolAdmissions");
           }}
           style={{ marginTop: 14 }}
-        />
+        /> : null}
       </Sheet>
     </View>
   );

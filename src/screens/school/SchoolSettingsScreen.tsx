@@ -91,11 +91,18 @@ export default function SchoolSettingsScreen() {
     setNote(null);
     try {
       const clean = (l: FeeItem[]) => l.filter((x) => x.head.trim());
+      const inst = (s.feeInstalments ?? []).filter((x) => x.name.trim());
+      const pct = inst.reduce((a, x) => a + (Number(x.percent) || 0), 0);
+      if (inst.length && Math.round(pct) !== 100) {
+        setSaving(false);
+        return setNote({ kind: "error", text: `Instalments add up to ${pct}%. They must add up to 100%.` });
+      }
       const next = await saveSettings(sid, {
         ...s,
         defaultFees: clean(s.defaultFees),
         classFees: Object.fromEntries(Object.entries(s.classFees ?? {}).map(([k, v]) => [k, clean(v)]).filter(([, v]) => (v as FeeItem[]).length)),
         exams: s.exams.filter((e) => e.name.trim()),
+        feeInstalments: (s.feeInstalments ?? []).filter((x) => x.name.trim()),
       });
       setS(next);
       setNote({ kind: "success", text: "⚙️ Settings saved." });
@@ -190,6 +197,32 @@ export default function SchoolSettingsScreen() {
             <PillButton label={`Set own fees for ${feeClass}`} icon="plus" variant="soft" color={SCHOOL_GREEN} onPress={() => up({ classFees: { ...s.classFees, [feeClass]: s.defaultFees.map((x) => ({ ...x })) } })} style={{ marginTop: 6 }} />
           )
         ) : null}
+        <Text style={[ui.label, { color: c.text }]}>🗓️ Instalments (optional)</Text>
+        <Text style={{ color: c.textMuted, fontSize: 12 }}>Split the year's fee into terms. Parents get reminders 3 days before, on the due date and the day after. Percents must add up to 100.</Text>
+        {(s.feeInstalments ?? []).map((t, i) => {
+          const set = (patch: Partial<typeof t>) => up({ feeInstalments: (s.feeInstalments ?? []).map((x, j) => (j === i ? { ...x, ...patch } : x)) });
+          return (
+            <View key={i} style={[styles.fee, { marginTop: 6 }]}>
+              <TextInput mode="outlined" dense label="Name" value={t.name} onChangeText={(v) => set({ name: v })} style={{ flex: 1.3 }} activeOutlineColor={SCHOOL_GREEN} />
+              <TextInput mode="outlined" dense label="Due (YYYY-MM-DD)" value={t.dueDate} onChangeText={(v) => set({ dueDate: v })} style={{ flex: 1.6 }} activeOutlineColor={SCHOOL_GREEN} />
+              <TextInput mode="outlined" dense label="%" keyboardType="numeric" value={String(t.percent || "")} onChangeText={(v) => set({ percent: Number(v.replace(/[^0-9.]/g, "")) || 0 })} style={{ flex: 0.7 }} activeOutlineColor={SCHOOL_GREEN} />
+              <IconButton icon="close" size={18} onPress={() => up({ feeInstalments: (s.feeInstalments ?? []).filter((_, j) => j !== i) })} />
+            </View>
+          );
+        })}
+        {(s.feeInstalments ?? []).length ? (
+          <Text style={{ color: Math.round((s.feeInstalments ?? []).reduce((a, x) => a + (Number(x.percent) || 0), 0)) === 100 ? "#16a34a" : "#dc2626", fontSize: 12 }}>
+            Total {(s.feeInstalments ?? []).reduce((a, x) => a + (Number(x.percent) || 0), 0)}%
+          </Text>
+        ) : null}
+        {(s.feeInstalments ?? []).length < 12 ? (
+          <PillButton label="Add instalment" icon="plus" variant="soft" color={SCHOOL_GREEN} onPress={() => up({ feeInstalments: [...(s.feeInstalments ?? []), { name: `Term ${(s.feeInstalments ?? []).length + 1}`, dueDate: "", percent: 0 }] })} style={{ marginTop: 6 }} />
+        ) : null}
+        <Text style={[ui.label, { color: c.text }]}>Late fee</Text>
+        <View style={styles.fee}>
+          <TextInput mode="outlined" dense label="₹ per instalment" keyboardType="numeric" value={String(s.lateFee?.amount || "")} onChangeText={(v) => up({ lateFee: { graceDays: s.lateFee?.graceDays ?? 0, amount: Number(v.replace(/[^0-9]/g, "")) || 0 } })} style={{ flex: 1 }} activeOutlineColor={SCHOOL_GREEN} />
+          <TextInput mode="outlined" dense label="Grace days" keyboardType="numeric" value={String(s.lateFee?.graceDays || "")} onChangeText={(v) => up({ lateFee: { amount: s.lateFee?.amount ?? 0, graceDays: Number(v.replace(/[^0-9]/g, "")) || 0 } })} style={{ flex: 1 }} activeOutlineColor={SCHOOL_GREEN} />
+        </View>
         <Text style={[ui.label, { color: c.text }]}>Payment modes</Text>
         <WordList items={s.paymentModes} onChange={(l) => up({ paymentModes: l })} placeholder="Add a payment mode" />
       </Section>

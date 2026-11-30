@@ -25,6 +25,8 @@ import { useAppTheme } from "../../hooks/useAppTheme";
 import { Notice, PillButton, Rise } from "../../components/ui/AuthUi";
 import Sheet from "../../components/ui/Sheet";
 import { SCHOOL_GREEN, SchoolHero, shareReceiptPdf } from "./schoolUi";
+import HomeworkSubmit from "./life/HomeworkSubmit";
+import { parentSubmissions, type Submission } from "../../api/schoolLife";
 
 const inr = (n: number) => "₹" + Math.round(n).toLocaleString("en-IN");
 const day = (iso: string) => {
@@ -47,6 +49,7 @@ export default function ParentHomeScreen() {
   const [children, setChildren] = useState<ParentChild[]>([]);
   const [posts, setPosts] = useState<{ schoolId: string; studentId: string; items: Circular[] }[]>([]);
   const [campus, setCampus] = useState<ParentCampus[]>([]);
+  const [subs, setSubs] = useState<Submission[]>([]);
   const [idx, setIdx] = useState(0);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -97,6 +100,7 @@ export default function ParentHomeScreen() {
       setPosts(ps);
       setCampus(cp);
       setPayable(pay);
+      void parentSubmissions().then(setSubs).catch(() => undefined);
     } catch (e) {
       setError(schoolError(e, "Could not load your child's details. Pull down to try again."));
     } finally {
@@ -290,6 +294,16 @@ export default function ParentHomeScreen() {
                         </Pressable>
                       ) : null}
                       <Text style={styles.small}>— {p.createdBy}</Text>
+                      {p.type === "homework" ? (
+                        <HomeworkSubmit
+                          schoolId={child.school.id}
+                          studentId={child.student.id}
+                          circularId={p.id}
+                          sub={subs.find((x) => x.circularId === p.id && x.studentId === child.student.id)}
+                          onSent={(x) => setSubs((l) => [x, ...l.filter((y) => y.id !== x.id)])}
+                          color={c.textMuted}
+                        />
+                      ) : null}
                     </View>
                   ) : null}
                 </View>
@@ -304,6 +318,22 @@ export default function ParentHomeScreen() {
             <Row c={c} left={`Total for ${child.settings.academicYear}`} right={inr(child.fees.total)} />
             <Row c={c} left="Paid" right={inr(child.fees.paid)} />
             <Row c={c} left="Balance" right={inr(child.fees.balance)} bold bad={child.fees.balance > 0} />
+            {child.fees.instalments?.length ? (
+              <View style={{ marginTop: 8 }}>
+                <Text style={{ color: c.text, fontWeight: "800", marginBottom: 4 }}>🗓️ Instalments</Text>
+                {child.fees.instalments.map((t) => (
+                  <View key={t.name} style={{ flexDirection: "row", alignItems: "center", paddingVertical: 4 }}>
+                    <Text style={{ flex: 1, color: c.text }}>
+                      {t.name} <Text style={styles.small}>· by {day(t.dueDate)}</Text>
+                    </Text>
+                    <Text style={{ color: t.status === "overdue" ? "#dc2626" : t.status === "paid" ? "#16a34a" : t.status === "due" ? "#d97706" : c.textMuted, fontWeight: "700" }}>
+                      {t.status === "paid" ? "✅ Paid" : `${inr(t.balance)}${t.lateFee ? ` + ${inr(t.lateFee)} late` : ""}`}
+                    </Text>
+                  </View>
+                ))}
+                {child.fees.lateFee ? <Text style={{ color: "#dc2626", fontSize: 12 }}>Late fee so far: {inr(child.fees.lateFee)}</Text> : null}
+              </View>
+            ) : null}
             {child.payments.slice(0, 10).map((p) => (
               <Pressable key={p.id} onPress={() => shareReceipt(p)} style={styles.receipt}>
                 <MaterialCommunityIcons name="receipt" size={20} color={c.textMuted} />

@@ -94,7 +94,18 @@ export interface ParentChild {
     hasPhoto?: boolean;
   };
   settings: { academicYear: string; attendanceAlertPercent: number; passPercent: number };
-  fees: { items: { head: string; amount: number }[]; concession: number; total: number; paid: number; balance: number };
+  fees: {
+    items: { head: string; amount: number }[];
+    concession: number;
+    total: number;
+    paid: number;
+    balance: number;
+    /** Instalment plan (empty when the school has none). */
+    instalments?: { name: string; dueDate: string; amount: number; paid: number; balance: number; status: "paid" | "due" | "overdue" | "upcoming"; lateFee: number }[];
+    dueNow?: number;
+    overdue?: number;
+    lateFee?: number;
+  };
   payments: FeePayment[];
   attendance: Record<string, "P" | "A" | "L" | "H">;
   attendanceSummary: { days: number; present: number; percent: number | null; absences: { date: string; status: string }[] };

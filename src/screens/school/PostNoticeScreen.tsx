@@ -12,6 +12,7 @@ import { useAppTheme } from "../../hooks/useAppTheme";
 import { Notice, PillButton } from "../../components/ui/AuthUi";
 import { loadSchoolBasics } from "./AttendanceScreen";
 import { Chips, SCHOOL_GREEN, day, ui } from "./schoolUi";
+import { pushSchoolScreen } from "../../school/schoolMenu";
 
 const TYPES: Circular["type"][] = ["homework", "circular", "exam"];
 const TYPE_LABEL: Record<Circular["type"], string> = { homework: "Homework", circular: "Circular", exam: "Exam timetable" };
@@ -155,6 +156,9 @@ export default function PostNoticeScreen() {
             <View key={p.id} style={[styles.post, { borderColor: c.border, backgroundColor: c.surface }]}>
               <View style={{ flexDirection: "row", alignItems: "center" }}>
                 <Text style={{ color: c.text, fontWeight: "700", flex: 1 }}>{p.title}</Text>
+                {p.type === "homework" ? (
+                  <IconButton icon="camera-image" size={18} iconColor={SCHOOL_GREEN} accessibilityLabel="Photos sent by parents" onPress={() => pushSchoolScreen("SchoolSubmissions", { circularId: p.id, title: p.title })} />
+                ) : null}
                 <IconButton
                   icon="delete-outline"
                   size={18}
