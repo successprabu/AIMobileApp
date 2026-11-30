@@ -13,6 +13,9 @@ import { Notice, PillButton } from "../../components/ui/AuthUi";
 import { loadSchoolBasics } from "./AttendanceScreen";
 import { Chips, SCHOOL_GREEN, day, ui } from "./schoolUi";
 import { pushSchoolScreen } from "../../school/schoolMenu";
+import { saveTemplate, type PosterTemplate } from "../../api/schoolFun";
+import { NoticePoster, ReactionBar, themeOf, useCatalog } from "./fun/Poster";
+import { StickerRow, TemplateRow, ThemeRow } from "./fun/Pickers";
 
 const TYPES: Circular["type"][] = ["homework", "circular", "exam"];
 const TYPE_LABEL: Record<Circular["type"], string> = { homework: "Homework", circular: "Circular", exam: "Exam timetable" };
@@ -49,6 +52,30 @@ export default function PostNoticeScreen() {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<{ kind: "info" | "error" | "success"; text: string } | null>(null);
   const [recent, setRecent] = useState<Awaited<ReturnType<typeof staffCirculars>>>([]);
+  const cat = useCatalog();
+  const [look, setLook] = useState({ theme: "", sticker: "", footer: "", template: "" });
+  const [tplVersion, setTplVersion] = useState(0);
+  const [preview, setPreview] = useState(false);
+  const pickTemplate = (t: PosterTemplate) => {
+    setTitle(t.title);
+    setText(t.text);
+    setLook({ theme: t.theme, sticker: t.sticker, footer: t.footer ?? "", template: t.id });
+    setPreview(true);
+  };
+  const saveAsTemplate = () =>
+    Alert.prompt
+      ? Alert.prompt("Template name", "Teachers will see it in the template list.", (name) => void doSaveTemplate(name ?? ""))
+      : void doSaveTemplate(title.trim().slice(0, 40));
+  const doSaveTemplate = async (name: string) => {
+    if (name.trim().length < 2) return setNote({ kind: "error", text: "Add a title first; it becomes the template name." });
+    try {
+      await saveTemplate(sid, { kind: type, name: name.trim(), theme: look.theme || "plain", sticker: look.sticker, title: title.trim(), text: text.trim(), footer: look.footer.trim() });
+      setTplVersion((v) => v + 1);
+      setNote({ kind: "success", text: `⭐ Saved "${name.trim()}" as a school template.` });
+    } catch (e) {
+      setNote({ kind: "error", text: schoolError(e, "Could not save the template.") });
+    }
+  };
 
   const loadRecent = useCallback(async () => {
     try {
@@ -91,12 +118,14 @@ export default function PostNoticeScreen() {
     setNote(null);
     try {
       const attachment = photo ? { fileId: await uploadCircularFile(sid, photo.dataUrl), name: `${TYPE_LABEL[type]} photo.jpg` } : null;
-      await postCircular(sid, { type, title: title.trim(), text: text.trim(), classes: picked, dueDate: type === "homework" ? due : "", attachment });
+      await postCircular(sid, { type, title: title.trim(), text: text.trim(), classes: picked, dueDate: type === "homework" ? due : "", attachment, theme: look.theme, sticker: look.sticker, footer: look.footer.trim() });
       setNote({ kind: "success", text: `📣 Posted. Parents of ${picked.length ? picked.join(", ") : "all classes"} see it in the app and get a notification.` });
       setTitle("");
       setText("");
       setDue("");
       setPhoto(null);
+      setLook({ theme: "", sticker: "", footer: "", template: "" });
+      setPreview(false);
       void loadRecent();
     } catch (e) {
       setNote({ kind: "error", text: schoolError(e, "Could not post. Check the network and try again.") });
@@ -109,6 +138,9 @@ export default function PostNoticeScreen() {
     <ScrollView style={{ backgroundColor: c.background }} contentContainerStyle={ui.wrap} keyboardShouldPersistTaps="handled">
       {note ? <Notice kind={note.kind} text={note.text} /> : null}
       <Chips items={TYPES} value={type} onChange={setType} label={(t) => TYPE_LABEL[t]} color={SCHOOL_GREEN} />
+
+      <Text style={[ui.label, { color: c.text }]}>✨ Start from a template</Text>
+      <TemplateRow kind={type} cat={cat} picked={look.template} onPick={pickTemplate} version={tplVersion} />
 
       <Text style={[ui.label, { color: c.text }]}>For classes {picked.length ? "" : "(none chosen = all classes)"}</Text>
       <View style={styles.wrapRow}>
@@ -124,6 +156,24 @@ export default function PostNoticeScreen() {
 
       <TextInput label="Title" mode="outlined" value={title} onChangeText={setTitle} style={styles.field} activeOutlineColor={SCHOOL_GREEN} placeholder={type === "homework" ? "Maths: exercise 4.2, sums 1–10" : ""} />
       <TextInput label="Details (optional)" mode="outlined" value={text} onChangeText={setText} multiline numberOfLines={4} style={styles.field} activeOutlineColor={SCHOOL_GREEN} />
+
+      <Text style={[ui.label, { color: c.text }]}>🎨 Poster look (optional)</Text>
+      <ThemeRow cat={cat} value={look.theme} onChange={(id) => { setLook((l) => ({ ...l, theme: l.theme === id ? "" : id })); setPreview(true); }} />
+      {look.theme ? (
+        <>
+          <StickerRow cat={cat} value={look.sticker} onChange={(v) => setLook((l) => ({ ...l, sticker: v }))} />
+          <TextInput label="Bottom ribbon (e.g. Stay Happy! Stay Safe!)" mode="outlined" dense value={look.footer} onChangeText={(v) => setLook((l) => ({ ...l, footer: v }))} maxLength={80} style={styles.field} activeOutlineColor={SCHOOL_GREEN} />
+          <View style={{ flexDirection: "row", gap: 8, marginTop: 8 }}>
+            <PillButton label={preview ? "Hide preview" : "Preview"} icon="eye-outline" variant="soft" color={SCHOOL_GREEN} onPress={() => setPreview((p) => !p)} style={{ flex: 1 }} />
+            <PillButton label="Save as template" icon="star-outline" variant="soft" color={SCHOOL_GREEN} onPress={saveAsTemplate} style={{ flex: 1 }} />
+          </View>
+          {preview ? (
+            <View style={{ marginTop: 10 }}>
+              <NoticePoster theme={themeOf(cat, look.theme)} school={school?.schoolName} sticker={look.sticker} title={title || "Your title"} text={text} footer={look.footer} extra={type === "homework" && due ? `Submit by ${day(due)}` : undefined} />
+            </View>
+          ) : null}
+        </>
+      ) : null}
 
       {type === "homework" ? (
         <Pressable onPress={() => setPicking(true)} style={[styles.pick, { borderColor: c.border, backgroundColor: c.surface }]}>
@@ -156,6 +206,7 @@ export default function PostNoticeScreen() {
             <View key={p.id} style={[styles.post, { borderColor: c.border, backgroundColor: c.surface }]}>
               <View style={{ flexDirection: "row", alignItems: "center" }}>
                 <Text style={{ color: c.text, fontWeight: "700", flex: 1 }}>{p.title}</Text>
+                {p.reactions && Object.keys(p.reactions).length ? <ReactionBar emojis={Object.keys(p.reactions)} counts={p.reactions} /> : null}
                 {p.type === "homework" ? (
                   <IconButton icon="camera-image" size={18} iconColor={SCHOOL_GREEN} accessibilityLabel="Photos sent by parents" onPress={() => pushSchoolScreen("SchoolSubmissions", { circularId: p.id, title: p.title })} />
                 ) : null}

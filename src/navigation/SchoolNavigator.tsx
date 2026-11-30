@@ -27,6 +27,8 @@ import CalendarScreen from "../screens/school/life/CalendarScreen";
 import SubmissionsScreen from "../screens/school/life/SubmissionsScreen";
 import ParentLeaveScreen from "../screens/school/life/ParentLeaveScreen";
 import ParentMessagesScreen from "../screens/school/life/ParentMessagesScreen";
+import FoodScreen from "../screens/school/fun/FoodScreen";
+import BirthdaysScreen from "../screens/school/fun/BirthdaysScreen";
 import ParentHomeScreen from "../screens/school/ParentHomeScreen";
 import StaffHomeScreen from "../screens/school/StaffHomeScreen";
 import SchoolChangePasswordScreen from "../screens/school/SchoolChangePasswordScreen";
@@ -70,6 +72,8 @@ export type SchoolStackParamList = {
   SchoolSubmissions: { circularId?: string; title?: string } | undefined;
   ParentLeave: undefined;
   ParentMessages: undefined;
+  SchoolFood: undefined;
+  SchoolBirthdays: undefined;
 };
 
 const Stack = createNativeStackNavigator<SchoolStackParamList>();
@@ -103,6 +107,8 @@ const TITLES: Record<string, string> = {
   SchoolSubmissions: "Homework photos",
   ParentLeave: "Leave",
   ParentMessages: "Messages to school",
+  SchoolFood: "Food menu",
+  SchoolBirthdays: "Birthdays",
 };
 
 /** Lets the side menu and bottom bar open screens in this stack. */
@@ -214,6 +220,8 @@ function SchoolStack() {
           <Stack.Screen name="SchoolSubmissions" component={SubmissionsScreen} />
           <Stack.Screen name="ParentLeave" component={ParentLeaveScreen} />
           <Stack.Screen name="ParentMessages" component={ParentMessagesScreen} />
+          <Stack.Screen name="SchoolFood" component={FoodScreen} />
+          <Stack.Screen name="SchoolBirthdays" component={BirthdaysScreen} />
         </>
       )}
     </Stack.Navigator>

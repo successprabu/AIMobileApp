@@ -29,7 +29,9 @@ export type SchoolScreen =
   | "SchoolMessages"
   | "SchoolTimetable"
   | "SchoolCalendar"
-  | "SchoolSubmissions";
+  | "SchoolSubmissions"
+  | "SchoolFood"
+  | "SchoolBirthdays";
 
 export type MenuItem = {
   key: string;
@@ -63,6 +65,8 @@ export const SCHOOL_MENU: { section: string; items: MenuItem[] }[] = [
       { key: "hwphotos", label: "Homework photos", emoji: "📷", tint: "#e0e7ff", perms: ["circulars", "marks.manage", "students.manage"], screen: "SchoolSubmissions" },
       { key: "tt", label: "Class timetable", emoji: "🕘", tint: "#e0f2fe", perms: ["dashboard", "students.view", "attendance.students", "marks.view", "circulars", "settings.manage"], screen: "SchoolTimetable" },
       { key: "cal", label: "School calendar", emoji: "📅", tint: "#fce7f3", perms: ["dashboard", "students.view", "attendance.students", "marks.view", "circulars", "settings.manage"], screen: "SchoolCalendar" },
+      { key: "food", label: "Food menu", emoji: "🍎", tint: "#fef3c7", perms: ["dashboard", "students.view", "attendance.students", "marks.view", "circulars", "settings.manage"], screen: "SchoolFood" },
+      { key: "bday", label: "Birthdays", emoji: "🎂", tint: "#fae8ff", perms: ["circulars", "attendance.students", "marks.manage", "students.manage"], screen: "SchoolBirthdays" },
       { key: "adm", label: "Enquiries & applications", emoji: "📥", tint: "#fce7f3", perms: ["enquiries"], screen: "SchoolAdmissions" },
     ],
   },

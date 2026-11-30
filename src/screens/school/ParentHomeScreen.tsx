@@ -27,6 +27,10 @@ import Sheet from "../../components/ui/Sheet";
 import { SCHOOL_GREEN, SchoolHero, shareReceiptPdf } from "./schoolUi";
 import HomeworkSubmit from "./life/HomeworkSubmit";
 import { parentSubmissions, type Submission } from "../../api/schoolLife";
+import { funPhoto, parentFood, parentWishes, react, type FoodChart, type Wish } from "../../api/schoolFun";
+import { FoodPic, NoticePoster, ReactionBar, WishPoster, sharePoster, themeOf, useCatalog } from "./fun/Poster";
+import { todayName } from "./life/lifeUi";
+import { openSchoolScreen } from "../../school/schoolMenu";
 
 const inr = (n: number) => "₹" + Math.round(n).toLocaleString("en-IN");
 const day = (iso: string) => {
@@ -50,6 +54,10 @@ export default function ParentHomeScreen() {
   const [posts, setPosts] = useState<{ schoolId: string; studentId: string; items: Circular[] }[]>([]);
   const [campus, setCampus] = useState<ParentCampus[]>([]);
   const [subs, setSubs] = useState<Submission[]>([]);
+  const [wishes, setWishes] = useState<Wish[]>([]);
+  const [wishPhotos, setWishPhotos] = useState<Record<string, string | null>>({});
+  const [foods, setFoods] = useState<{ schoolId: string; food: FoodChart }[]>([]);
+  const cat = useCatalog();
   const [idx, setIdx] = useState(0);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -101,6 +109,14 @@ export default function ParentHomeScreen() {
       setCampus(cp);
       setPayable(pay);
       void parentSubmissions().then(setSubs).catch(() => undefined);
+      void parentFood().then(setFoods).catch(() => undefined);
+      void parentWishes()
+        .then((l) => {
+          setWishes(l);
+          for (const w of l.slice(0, 10))
+            if (w.photo && school && w.schoolId) void funPhoto(w.schoolId, w.photo, school.token).then((u) => setWishPhotos((m) => ({ ...m, [w.photo]: u })));
+        })
+        .catch(() => undefined);
     } catch (e) {
       setError(schoolError(e, "Could not load your child's details. Pull down to try again."));
     } finally {
@@ -157,6 +173,23 @@ export default function ParentHomeScreen() {
   const cc = campus.find((x) => x.studentId === child?.student.id);
   const lastExam = child?.marks[child.marks.length - 1];
   const att = child?.attendanceSummary.percent;
+
+  const recentWishes = wishes.filter((w) => w.studentId === child?.student.id && Date.now() - new Date(w.at).getTime() < 7 * 86400000);
+  const todayFood = foods.find((f) => f.schoolId === child?.school.id)?.food;
+  const td = todayName();
+  const todayItems = todayFood ? [...(todayFood.snacks[td] ?? []), ...(todayFood.lunch[td] ?? [])] : [];
+
+  const reactPost = (p: Circular, emoji: string) => {
+    if (!child) return;
+    void react({ schoolId: child.school.id, kind: "circular", id: p.id, emoji })
+      .then((r) => setPosts((all) => all.map((x) => ({ ...x, items: x.items.map((i) => (i.id === p.id ? { ...i, ...r, read: true } : i)) }))))
+      .catch(() => undefined);
+  };
+  const reactWish = (w: Wish, emoji: string) => {
+    void react({ schoolId: w.schoolId ?? child?.school.id ?? "", kind: "wish", id: w.id, emoji })
+      .then((r) => setWishes((l) => l.map((x) => (x.id === w.id ? { ...x, ...r } : x))))
+      .catch(() => undefined);
+  };
 
   const togglePost = (p: Circular) => {
     setOpen(open === p.id ? null : p.id);
@@ -258,6 +291,35 @@ export default function ParentHomeScreen() {
             </View>
           ))}
 
+          {recentWishes.map((w) => (
+            <View key={w.id} style={{ marginBottom: 14 }}>
+              <WishPoster theme={themeOf(cat, w.theme)} school={w.schoolName} title={w.title} name={w.studentName} photo={w.photo ? wishPhotos[w.photo] : null} sticker={w.sticker} text={w.text} footer={w.footer} />
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                <View style={{ flex: 1 }}>
+                  <ReactionBar emojis={cat?.reactions ?? ["👍", "❤️", "🎉", "🙏"]} counts={w.reactions} mine={w.myReaction} onReact={(e) => reactWish(w, e)} />
+                </View>
+                <IconButton icon="share-variant" iconColor={SCHOOL_GREEN} accessibilityLabel="Share card" onPress={() => void sharePoster({ kind: "wish", theme: themeOf(cat, w.theme), school: w.schoolName, title: w.title, name: w.studentName, photo: w.photo ? wishPhotos[w.photo] : null, sticker: w.sticker, text: w.text, footer: w.footer }).catch(() => undefined)} />
+              </View>
+            </View>
+          ))}
+
+          {todayItems.length ? (
+            <Pressable onPress={() => openSchoolScreen("ParentFood")} style={[styles.post, { flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 12, backgroundColor: "#fffbeb", borderColor: "#fde68a" }]}>
+              <View style={{ flexDirection: "row" }}>
+                {todayItems.slice(0, 3).map((x, i) => (
+                  <View key={i} style={{ marginLeft: i ? -12 : 0 }}>
+                    <FoodPic item={x} size={40} />
+                  </View>
+                ))}
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={{ color: "#7c2d12", fontWeight: "800" }}>🍎 Today's food</Text>
+                <Text style={{ color: "#7c2d12" }} numberOfLines={2}>{todayItems.map((x) => x.name).join(" · ")}</Text>
+              </View>
+              <MaterialCommunityIcons name="chevron-right" size={22} color="#7c2d12" />
+            </Pressable>
+          ) : null}
+
           <View onLayout={spot("attendance")} />
           <Section c={c} icon="calendar-month" title="📅 Attendance">
             <AttendanceCalendar c={c} month={month} setMonth={setMonth} days={child.attendance} />
@@ -286,7 +348,11 @@ export default function ParentHomeScreen() {
                   </Pressable>
                   {open === p.id ? (
                     <View style={styles.postBody}>
-                      {p.text ? <Text style={{ color: c.text }}>{p.text}</Text> : null}
+                      {p.theme ? (
+                        <NoticePoster theme={themeOf(cat, p.theme)} school={child.school.label} sticker={p.sticker} title={p.title} text={p.text} footer={p.footer} extra={p.dueDate ? `Submit by ${day(p.dueDate)}` : undefined} />
+                      ) : p.text ? (
+                        <Text style={{ color: c.text }}>{p.text}</Text>
+                      ) : null}
                       {p.attachment ? (
                         <Pressable onPress={() => void openAttachment(p)} style={styles.attach}>
                           <MaterialCommunityIcons name="paperclip" size={18} color={SCHOOL_GREEN} />
@@ -294,6 +360,14 @@ export default function ParentHomeScreen() {
                         </Pressable>
                       ) : null}
                       <Text style={styles.small}>— {p.createdBy}</Text>
+                      <View style={{ flexDirection: "row", alignItems: "center" }}>
+                        <View style={{ flex: 1 }}>
+                          <ReactionBar emojis={cat?.reactions ?? ["👍", "❤️", "🎉", "🙏"]} counts={p.reactions ?? {}} mine={p.myReaction} onReact={(e) => reactPost(p, e)} />
+                        </View>
+                        {p.theme ? (
+                          <IconButton icon="share-variant" iconColor={SCHOOL_GREEN} accessibilityLabel="Share poster" onPress={() => void sharePoster({ kind: "notice", theme: themeOf(cat, p.theme), school: child.school.label, sticker: p.sticker, title: p.title, text: p.text, footer: p.footer }).catch(() => undefined)} />
+                        ) : null}
+                      </View>
                       {p.type === "homework" ? (
                         <HomeworkSubmit
                           schoolId={child.school.id}

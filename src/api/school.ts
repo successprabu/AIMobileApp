@@ -120,6 +120,13 @@ export interface Circular {
   date: string;
   dueDate: string;
   attachment: { fileId: string; name: string } | null;
+  /** Poster look (templates): theme id, sticker emoji and footer slogan. */
+  theme?: string;
+  sticker?: string;
+  footer?: string;
+  /** Parent reactions: counts per emoji, and (parents only) their own. */
+  reactions?: Record<string, number>;
+  myReaction?: string;
   createdBy: string;
   read?: boolean;
 }
@@ -269,7 +276,7 @@ export async function uploadCircularFile(sid: string, dataUrl: string): Promise<
 
 export async function postCircular(
   sid: string,
-  c: { type: Circular["type"]; title: string; text: string; classes: string[]; dueDate?: string; attachment?: { fileId: string; name: string } | null },
+  c: { type: Circular["type"]; title: string; text: string; classes: string[]; dueDate?: string; attachment?: { fileId: string; name: string } | null; theme?: string; sticker?: string; footer?: string },
 ): Promise<void> {
   await schoolHttp.post(`${sidPath(sid)}/circulars`, c);
 }

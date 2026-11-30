@@ -10,6 +10,9 @@ import { Notice, PillButton } from "../../../components/ui/AuthUi";
 import Sheet from "../../../components/ui/Sheet";
 import { Chips, SCHOOL_GREEN, Section, ui } from "../schoolUi";
 import { TimetableTable, todayName, useMyChildren } from "./lifeUi";
+import { saveTemplate, type PosterTemplate } from "../../../api/schoolFun";
+import { PosterFrame, RainbowText, themeOf, useCatalog } from "../fun/Poster";
+import { TemplateRow, ThemeRow } from "../fun/Pickers";
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const DEFAULT_PERIODS: Period[] = [
@@ -56,6 +59,7 @@ function ParentTimetableView() {
   const { theme } = useAppTheme();
   const c = theme.colors;
   const { child, picker, loading } = useMyChildren();
+  const cat = useCatalog();
   const [items, setItems] = useState<ParentTimetable[]>([]);
   const [busy, setBusy] = useState(true);
   useEffect(() => {
@@ -78,10 +82,12 @@ function ParentTimetableView() {
       {t?.grid ? (
         <>
           <TodayCard periods={t.periods} grid={t.grid} />
-          <Text style={[ui.label, { color: c.text }]}>
-            Week · {t.className} {t.section}
-          </Text>
-          <TimetableTable periods={t.periods} days={t.days} grid={t.grid} />
+          <PosterFrame theme={themeOf(cat, t.theme || "rainbow")} footer="Learn • Play • Grow" still>
+            <RainbowText text={`Class ${t.className} ${t.section}`.trim()} size={24} />
+            <View style={{ backgroundColor: "rgba(255,255,255,0.9)", borderRadius: 14, padding: 6, marginTop: 8 }}>
+              <TimetableTable periods={t.periods} days={t.days} grid={t.grid} />
+            </View>
+          </PosterFrame>
         </>
       ) : (
         <Text style={{ color: c.textMuted, textAlign: "center", marginTop: 30 }}>📚 The timetable for {child?.student.className ?? "this class"} is not added yet.</Text>
@@ -108,6 +114,24 @@ function StaffTimetableView() {
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(true);
   const [note, setNote] = useState<{ kind: "error" | "success"; text: string } | null>(null);
+  const cat = useCatalog();
+  const [tplV, setTplV] = useState(0);
+  const applyTemplate = (p: PosterTemplate) => {
+    if (!p.periods?.length) return;
+    // Keep each class's subjects by period position; extra periods start empty.
+    setTt((t) => ({ ...t, periods: p.periods ?? t.periods, days: p.days?.length ? p.days : t.days, theme: p.theme || t.theme }));
+    setDirty(true);
+    setNote({ kind: "success", text: `🕘 Periods set from "${p.name}". Check the subjects, then save.` });
+  };
+  const saveAsTemplate = async () => {
+    try {
+      await saveTemplate(sid, { kind: "timetable", name: `${school?.schoolName ?? "School"} periods`.slice(0, 60), theme: tt.theme || "rainbow", periods: tt.periods, days: tt.days });
+      setTplV((v) => v + 1);
+      setNote({ kind: "success", text: "⭐ Period plan saved as a school template." });
+    } catch (e) {
+      setNote({ kind: "error", text: schoolError(e, "Could not save the template.") });
+    }
+  };
 
   useEffect(() => {
     void (async () => {
@@ -180,6 +204,11 @@ function StaffTimetableView() {
       />
       {canEdit ? (
         <>
+          <Text style={[ui.label, { color: c.text }]}>✨ Period plan templates</Text>
+          <TemplateRow kind="timetable" cat={cat} onPick={applyTemplate} version={tplV} />
+          <Text style={[ui.label, { color: c.text }]}>🎨 Look for parents</Text>
+          <ThemeRow cat={cat} value={tt.theme ?? ""} onChange={(id) => { setTt((t) => ({ ...t, theme: id })); setDirty(true); }} />
+          <Text onPress={() => void saveAsTemplate()} style={{ color: SCHOOL_GREEN, fontWeight: "700", marginTop: 8 }}>⭐ Save these periods as a school template</Text>
           <Text style={{ color: c.textMuted, fontSize: 12, marginTop: 8 }}>Tap a period to set the subject and teacher. Change period times on the website (Class timetable).</Text>
           <PillButton label={dirty ? "Save timetable" : "Saved"} icon="content-save-outline" color={SCHOOL_GREEN} onPress={() => void save()} loading={saving} disabled={saving || !dirty} style={{ marginTop: 12 }} />
         </>

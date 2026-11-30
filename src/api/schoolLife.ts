@@ -37,6 +37,7 @@ export interface Timetable {
   periods: Period[];
   days: string[];
   classes: Record<string, TimetableGrid>;
+  theme?: string;
 }
 export interface ParentTimetable {
   schoolId: string;
@@ -47,6 +48,7 @@ export interface ParentTimetable {
   periods: Period[];
   days: string[];
   grid: TimetableGrid | null;
+  theme?: string;
 }
 export type CalendarType = "holiday" | "event" | "exam" | "ptm" | "closed";
 export interface CalendarEvent {
