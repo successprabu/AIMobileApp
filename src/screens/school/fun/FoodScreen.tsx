@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Alert, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { ActivityIndicator, IconButton, Switch, Text, TextInput } from "react-native-paper";
 import * as ImagePicker from "expo-image-picker";
 import * as ImageManipulator from "expo-image-manipulator";
@@ -16,6 +16,36 @@ import { TemplateRow, ThemeRow } from "./Pickers";
 
 const DAYS = Object.keys(DAY_FULL);
 type Meal = "snacks" | "lunch";
+/** Days the menu should cover: the weekdays between From and To, else Mon–Fri (plus Sat when it has food). */
+export function expectedDays(food: FoodChart): string[] {
+  if (food.from && food.to && food.to >= food.from) {
+    const out = new Set<string>();
+    const names = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+    for (let d = new Date(`${food.from}T00:00:00Z`), n = 0; d <= new Date(`${food.to}T00:00:00Z`) && n < 14; d.setUTCDate(d.getUTCDate() + 1), n++) {
+      const k = names[d.getUTCDay()];
+      if (k !== "Sun") out.add(k);
+    }
+    return DAYS.filter((d) => out.has(d));
+  }
+  return DAYS.filter((d) => d !== "Sat" || (food.snacks.Sat?.length ?? 0) + (food.lunch.Sat?.length ?? 0) > 0);
+}
+/** "No snack for Tuesday", "No lunch for Wednesday" … */
+export function missingFood(food: FoodChart): string[] {
+  const out: string[] = [];
+  for (const d of expectedDays(food)) {
+    if (!food.snacks[d]?.length) out.push(`No snack for ${DAY_FULL[d]}`);
+    if (!food.lunch[d]?.length) out.push(`No lunch for ${DAY_FULL[d]}`);
+  }
+  return out;
+}
+const ask = (title: string, msg: string, ok: string) =>
+  new Promise<boolean>((resolve) =>
+    Alert.alert(title, msg, [
+      { text: "Cancel", style: "cancel", onPress: () => resolve(false) },
+      { text: ok, onPress: () => resolve(true) },
+    ], { cancelable: true, onDismiss: () => resolve(false) }),
+  );
+
 const EMPTY: FoodChart = { title: "Healthy Food Menu", from: "", to: "", lunch: {}, snacks: {}, theme: "food", footer: "Eat Healthy • Stay Happy • Stay Active!", note: "", updatedAt: "" };
 
 /** Photos used in the chart, downloaded once. */
@@ -110,6 +140,22 @@ function StaffFoodView() {
   };
   const setDayItems = (meal: Meal, d: string, items: FoodItem[]) => set({ [meal]: { ...food[meal], [d]: items } } as Partial<FoodChart>);
   const add = (meal: Meal, item: FoodItem) => setDayItems(meal, day, [...(food[meal][day] ?? []), item].slice(0, 6));
+  /** Warns when this food is already on this day (snack or lunch); resolves true to go ahead. */
+  const okToAdd = async (meal: Meal, name: string) => {
+    const key = name.trim().toLowerCase();
+    const where = (["snacks", "lunch"] as Meal[]).find((m) => (food[m][day] ?? []).some((x) => x.name.trim().toLowerCase() === key));
+    if ((food[meal][day]?.length ?? 0) >= 6) {
+      Alert.alert("Too many items", `You can add up to 6 items for ${meal === "lunch" ? "lunch" : "snack"} on ${DAY_FULL[day]}.`);
+      return false;
+    }
+    if (!where) return true;
+    return ask("Already selected", `You already selected “${name.trim()}” for ${DAY_FULL[day]}${where !== meal ? ` (${where === "lunch" ? "lunch" : "snack"})` : ""}. Do you want to add it again?`, "Add again");
+  };
+  const addChecked = async (meal: Meal, item: FoodItem) => {
+    if (!(await okToAdd(meal, item.name))) return false;
+    add(meal, item);
+    return true;
+  };
   const applyTemplate = (t: PosterTemplate) => {
     const meal: Meal = t.kind === "lunch" ? "lunch" : "snacks";
     if (t.week) set({ [meal]: t.week, theme: t.theme || food.theme } as Partial<FoodChart>);
@@ -122,6 +168,7 @@ function StaffFoodView() {
     set({ from: mon, to: shiftDay(mon, 4) });
   };
   const pickPhoto = async () => {
+    if (!adding || !(await okToAdd(adding, custom.name.trim() || "Food"))) return;
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!perm.granted || !adding) return;
     const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 0.8 });
@@ -141,6 +188,16 @@ function StaffFoodView() {
     }
   };
   const save = async () => {
+    const missing = missingFood(food);
+    if (missing.length) {
+      const list = missing.length > 8 ? `${missing.slice(0, 8).join("\n")}\n…and ${missing.length - 8} more` : missing.join("\n");
+      const go = await ask("Some days are empty", `${list}\n\nSave anyway?`, "Save anyway");
+      if (!go) {
+        const first = expectedDays(food).find((d) => !food.snacks[d]?.length || !food.lunch[d]?.length);
+        if (first) setDay(first);
+        return;
+      }
+    }
     setBusy(true);
     try {
       setFood(await saveFood(sid, food, notify));
@@ -253,8 +310,9 @@ function StaffFoodView() {
                 <Pressable
                   key={f.id}
                   onPress={() => {
-                    add(adding, { name: f.name, emoji: f.emoji, tint: f.tint, photo: "" });
+                    const meal = adding;
                     setAdding(null);
+                    void addChecked(meal, { name: f.name, emoji: f.emoji, tint: f.tint, photo: "" });
                   }}
                   style={styles.pick}
                 >
@@ -275,9 +333,10 @@ function StaffFoodView() {
                 color={SCHOOL_GREEN}
                 disabled={custom.name.trim().length < 2}
                 onPress={() => {
-                  add(adding, { name: custom.name.trim(), emoji: custom.emoji || "🍽️", tint: "#fef3c7", photo: "" });
-                  setCustom({ name: "", emoji: "🍽️" });
+                  const meal = adding;
+                  const item = { name: custom.name.trim(), emoji: custom.emoji || "🍽️", tint: "#fef3c7", photo: "" };
                   setAdding(null);
+                  void addChecked(meal, item).then((ok) => ok && setCustom({ name: "", emoji: "🍽️" }));
                 }}
                 style={{ flex: 1 }}
               />
