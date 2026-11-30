@@ -12,6 +12,7 @@ import { useSchoolAuth } from "./context/SchoolAuthContext";
 import { registerSchoolPush } from "./school/push";
 import { useAuth } from "./context/AuthContext";
 import { registerMySuccessPush } from "./push/mysuccessPush";
+import { openSchoolScreen } from "./school/schoolMenu";
 import { navigationRef } from "./navigation/navRef";
 
 const RELEASES = "https://api.github.com/repos/successprabu/AIMobileApp/releases/latest";
@@ -84,7 +85,25 @@ export default function AppServices() {
   useEffect(() => {
     const open = (r: Notifications.NotificationResponse | null) => {
       const data = r?.notification.request.content.data as { schoolId?: string; app?: string; screen?: string } | undefined;
-      if (data?.schoolId && school) void setActiveApp("school");
+      if (data?.schoolId && school) {
+        void setActiveApp("school");
+        // Open the matching school screen once the School part has mounted.
+        const parent = school.user.role === "parent";
+        const target: Record<string, [string, object?]> = {
+          food: ["SchoolFood"],
+          wishes: ["SchoolHome", { section: "top", at: Date.now() }],
+          notices: parent ? ["SchoolHome", { section: "notices", at: Date.now() }] : ["SchoolPost"],
+          calendar: ["SchoolCalendar"],
+          leaves: parent ? ["ParentLeave"] : ["SchoolLeaves"],
+          messages: parent ? ["ParentMessages"] : ["SchoolMessages"],
+          fees: parent ? ["SchoolHome", { section: "fees", at: Date.now() }] : ["SchoolFees"],
+          bus: ["SchoolHome", { section: "bus", at: Date.now() }],
+          enquiries: ["SchoolAdmissions"],
+          applications: ["SchoolAdmissions"],
+        };
+        const t = data.screen ? target[data.screen] : undefined;
+        if (t) setTimeout(() => openSchoolScreen(t[0], t[1]), 900);
+      }
       else if (data?.app === "mysuccess" && user) {
         // DigiMoi guest entry or Mahal booking request: open that list.
         void setActiveApp("mysuccess");

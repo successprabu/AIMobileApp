@@ -20,6 +20,15 @@ import UsersScreen from "../screens/school/UsersScreen";
 import OnlinePaymentsScreen from "../screens/school/OnlinePaymentsScreen";
 import SchoolSettingsScreen from "../screens/school/SchoolSettingsScreen";
 import SchoolPickScreen from "../screens/school/SchoolPickScreen";
+import StaffLeavesScreen from "../screens/school/life/StaffLeavesScreen";
+import StaffMessagesScreen, { StaffThreadScreen } from "../screens/school/life/StaffMessagesScreen";
+import TimetableScreen from "../screens/school/life/TimetableScreen";
+import CalendarScreen from "../screens/school/life/CalendarScreen";
+import SubmissionsScreen from "../screens/school/life/SubmissionsScreen";
+import ParentLeaveScreen from "../screens/school/life/ParentLeaveScreen";
+import ParentMessagesScreen from "../screens/school/life/ParentMessagesScreen";
+import FoodScreen from "../screens/school/fun/FoodScreen";
+import BirthdaysScreen from "../screens/school/fun/BirthdaysScreen";
 import ParentHomeScreen from "../screens/school/ParentHomeScreen";
 import StaffHomeScreen from "../screens/school/StaffHomeScreen";
 import SchoolChangePasswordScreen from "../screens/school/SchoolChangePasswordScreen";
@@ -55,6 +64,16 @@ export type SchoolStackParamList = {
   SchoolOnlinePayments: undefined;
   SchoolSettings: undefined;
   SchoolPick: undefined;
+  SchoolLeaves: undefined;
+  SchoolMessages: undefined;
+  SchoolThread: { studentId: string; title?: string };
+  SchoolTimetable: undefined;
+  SchoolCalendar: undefined;
+  SchoolSubmissions: { circularId?: string; title?: string } | undefined;
+  ParentLeave: undefined;
+  ParentMessages: undefined;
+  SchoolFood: undefined;
+  SchoolBirthdays: undefined;
 };
 
 const Stack = createNativeStackNavigator<SchoolStackParamList>();
@@ -80,6 +99,16 @@ const TITLES: Record<string, string> = {
   SchoolOnlinePayments: "Online payments",
   SchoolSettings: "School settings",
   SchoolPick: "Choose school",
+  SchoolLeaves: "Leave requests",
+  SchoolMessages: "Parent messages",
+  SchoolThread: "Messages",
+  SchoolTimetable: "Class timetable",
+  SchoolCalendar: "School calendar",
+  SchoolSubmissions: "Homework photos",
+  ParentLeave: "Leave",
+  ParentMessages: "Messages to school",
+  SchoolFood: "Food menu",
+  SchoolBirthdays: "Birthdays",
 };
 
 /** Lets the side menu and bottom bar open screens in this stack. */
@@ -118,7 +147,9 @@ function SchoolStack() {
         ? mustChange
           ? "New password"
           : "Change password"
-        : name === "SchoolStudentForm"
+        : name === "SchoolThread" && params && "title" in params
+          ? `💬 ${(params as { title?: string }).title ?? "Messages"}`
+          : name === "SchoolStudentForm"
           ? params?.id
             ? "Edit student"
             : "New student"
@@ -181,6 +212,16 @@ function SchoolStack() {
           <Stack.Screen name="SchoolOnlinePayments" component={OnlinePaymentsScreen} options={{ title: "Online payments" }} />
           <Stack.Screen name="SchoolSettings" component={SchoolSettingsScreen} options={{ title: "School settings" }} />
           <Stack.Screen name="SchoolPick" component={SchoolPickScreen} options={{ title: "Choose school" }} />
+          <Stack.Screen name="SchoolLeaves" component={StaffLeavesScreen} />
+          <Stack.Screen name="SchoolMessages" component={StaffMessagesScreen} />
+          <Stack.Screen name="SchoolThread" component={StaffThreadScreen} />
+          <Stack.Screen name="SchoolTimetable" component={TimetableScreen} />
+          <Stack.Screen name="SchoolCalendar" component={CalendarScreen} />
+          <Stack.Screen name="SchoolSubmissions" component={SubmissionsScreen} />
+          <Stack.Screen name="ParentLeave" component={ParentLeaveScreen} />
+          <Stack.Screen name="ParentMessages" component={ParentMessagesScreen} />
+          <Stack.Screen name="SchoolFood" component={FoodScreen} />
+          <Stack.Screen name="SchoolBirthdays" component={BirthdaysScreen} />
         </>
       )}
     </Stack.Navigator>

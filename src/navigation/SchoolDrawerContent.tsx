@@ -14,11 +14,17 @@ import { menuFor, openSchoolScreen, type MenuItem } from "../school/schoolMenu";
 import { SCHOOL_GREEN } from "../screens/school/schoolUi";
 import type { ParentSection } from "../screens/school/SchoolBottomBar";
 
-const PARENT_ITEMS: { label: string; emoji: string; section: ParentSection }[] = [
+/** Parent menu: parts of the home page (section) or their own screens (screen). */
+const PARENT_ITEMS: { label: string; emoji: string; section?: ParentSection; screen?: string }[] = [
   { label: "Home", emoji: "🏠", section: "top" },
-  { label: "Attendance", emoji: "📅", section: "attendance" },
   { label: "Notices & homework", emoji: "📚", section: "notices" },
   { label: "Fees & receipts", emoji: "💰", section: "fees" },
+  { label: "Attendance", emoji: "✅", section: "attendance" },
+  { label: "Class timetable", emoji: "🕘", screen: "SchoolTimetable" },
+  { label: "School calendar", emoji: "📅", screen: "SchoolCalendar" },
+  { label: "Food menu", emoji: "🍎", screen: "SchoolFood" },
+  { label: "Ask for leave", emoji: "🗓️", screen: "ParentLeave" },
+  { label: "Messages to school", emoji: "💬", screen: "ParentMessages" },
   { label: "Bus", emoji: "🚌", section: "bus" },
   { label: "Ask about my child", emoji: "🤖", section: "ask" },
 ];
@@ -105,7 +111,13 @@ export default function SchoolDrawerContent(props: DrawerContentComponentProps) 
         {school.user.role === "superadmin" ? row("pick", "🔄", "Switch school", () => { close(); openSchoolScreen("SchoolPick"); }) : null}
         {!isParent ? row("home", "🏠", "Home", () => { close(); openSchoolScreen("SchoolHome"); }) : null}
         {isParent
-          ? PARENT_ITEMS.map((p) => row(p.section, p.emoji, p.label, () => { close(); openSchoolScreen("SchoolHome", { section: p.section, at: Date.now() }); }))
+          ? PARENT_ITEMS.map((p) =>
+              row(p.label, p.emoji, p.label, () => {
+                close();
+                if (p.screen) openSchoolScreen(p.screen);
+                else openSchoolScreen("SchoolHome", { section: p.section, at: Date.now() });
+              }),
+            )
           : menuFor(school).map((g) => (
               <View key={g.section}>
                 <Pressable onPress={() => setFolded((f) => ({ ...f, [g.section]: !f[g.section] }))} style={styles.section} accessibilityRole="button" accessibilityState={{ expanded: !folded[g.section] }}>

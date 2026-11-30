@@ -94,7 +94,18 @@ export interface ParentChild {
     hasPhoto?: boolean;
   };
   settings: { academicYear: string; attendanceAlertPercent: number; passPercent: number };
-  fees: { items: { head: string; amount: number }[]; concession: number; total: number; paid: number; balance: number };
+  fees: {
+    items: { head: string; amount: number }[];
+    concession: number;
+    total: number;
+    paid: number;
+    balance: number;
+    /** Instalment plan (empty when the school has none). */
+    instalments?: { name: string; dueDate: string; amount: number; paid: number; balance: number; status: "paid" | "due" | "overdue" | "upcoming"; lateFee: number }[];
+    dueNow?: number;
+    overdue?: number;
+    lateFee?: number;
+  };
   payments: FeePayment[];
   attendance: Record<string, "P" | "A" | "L" | "H">;
   attendanceSummary: { days: number; present: number; percent: number | null; absences: { date: string; status: string }[] };
@@ -109,6 +120,13 @@ export interface Circular {
   date: string;
   dueDate: string;
   attachment: { fileId: string; name: string } | null;
+  /** Poster look (templates): theme id, sticker emoji and footer slogan. */
+  theme?: string;
+  sticker?: string;
+  footer?: string;
+  /** Parent reactions: counts per emoji, and (parents only) their own. */
+  reactions?: Record<string, number>;
+  myReaction?: string;
   createdBy: string;
   read?: boolean;
 }
@@ -258,7 +276,7 @@ export async function uploadCircularFile(sid: string, dataUrl: string): Promise<
 
 export async function postCircular(
   sid: string,
-  c: { type: Circular["type"]; title: string; text: string; classes: string[]; dueDate?: string; attachment?: { fileId: string; name: string } | null },
+  c: { type: Circular["type"]; title: string; text: string; classes: string[]; dueDate?: string; attachment?: { fileId: string; name: string } | null; theme?: string; sticker?: string; footer?: string },
 ): Promise<void> {
   await schoolHttp.post(`${sidPath(sid)}/circulars`, c);
 }

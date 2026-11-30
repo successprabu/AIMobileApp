@@ -25,6 +25,8 @@ export interface SchoolSettings {
   classFees: Record<string, FeeItem[]>;
   paymentModes: string[];
   staffDesignations: string[];
+  feeInstalments?: { name: string; dueDate: string; percent: number }[];
+  lateFee?: { amount: number; graceDays: number };
 }
 
 export interface StudentField {

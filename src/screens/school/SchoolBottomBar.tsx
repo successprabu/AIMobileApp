@@ -24,10 +24,10 @@ const STAFF: (SchoolTab & { perms: string[] })[] = [
 
 const PARENT: SchoolTab[] = [
   { key: "top", label: "Home", emoji: "🏠", screen: "SchoolHome", section: "top" },
-  { key: "attendance", label: "Attendance", emoji: "📅", screen: "SchoolHome", section: "attendance" },
   { key: "notices", label: "Homework", emoji: "📚", screen: "SchoolHome", section: "notices" },
   { key: "fees", label: "Fees", emoji: "💰", screen: "SchoolHome", section: "fees" },
-  { key: "ask", label: "Ask", emoji: "🤖", screen: "SchoolHome", section: "ask" },
+  { key: "msgs", label: "Messages", emoji: "💬", screen: "ParentMessages" },
+  { key: "leave", label: "Leave", emoji: "🗓️", screen: "ParentLeave" },
 ];
 
 export type SchoolTabNav = {
@@ -46,7 +46,7 @@ export default function SchoolBottomBar({ navigation, routeName, section }: { na
   const tabs: SchoolTab[] = isParent ? PARENT : STAFF.filter((t) => can(t.perms)).slice(0, 5);
   if (tabs.length < 2) return null;
 
-  const active = (t: SchoolTab) => (isParent ? routeName === "SchoolHome" && (section ?? "top") === t.section : routeName === t.screen);
+  const active = (t: SchoolTab) => (isParent && t.section ? routeName === "SchoolHome" && (section ?? "top") === t.section : routeName === t.screen);
 
   return (
     <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 8) }]}>
