@@ -1,6 +1,6 @@
 /** Shared pieces for leave, timetable, calendar and messages screens (staff and parents). */
 import React, { useEffect, useRef, useState } from "react";
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Dimensions, Keyboard, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { ActivityIndicator, Text, TextInput } from "react-native-paper";
 import { parentChildren, type ParentChild } from "../../../api/school";
 import type { Message, Period, TimetableGrid } from "../../../api/schoolLife";
@@ -94,6 +94,25 @@ export function ChatView({ messages, mine, onSend, note }: { messages: Message[]
   useEffect(() => {
     setTimeout(() => scroller.current?.scrollToEnd({ animated: false }), 80);
   }, [messages.length]);
+
+  // Keep the message box above the keyboard. The app draws edge to edge, so Android does not
+  // shrink the screen for the keyboard: measure where this view ends and where the keyboard starts.
+  const box = useRef<View>(null);
+  const [lift, setLift] = useState(0);
+  useEffect(() => {
+    const show = Keyboard.addListener(Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow", (e) => {
+      const top = e.endCoordinates.screenY || Dimensions.get("screen").height - e.endCoordinates.height;
+      box.current?.measureInWindow((_x, y, _w, h) => {
+        setLift(Math.max(0, Math.round(y + h - top)));
+        setTimeout(() => scroller.current?.scrollToEnd({ animated: true }), 60);
+      });
+    });
+    const hide = Keyboard.addListener(Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide", () => setLift(0));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
   const send = async () => {
     const t = text.trim();
     if (t.length < 2 || busy) return;
@@ -109,8 +128,8 @@ export function ChatView({ messages, mine, onSend, note }: { messages: Message[]
     }
   };
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-      <ScrollView ref={scroller} contentContainerStyle={{ padding: 14, gap: 8 }}>
+    <View ref={box} style={{ flex: 1, paddingBottom: lift }} collapsable={false}>
+      <ScrollView ref={scroller} contentContainerStyle={{ padding: 14, gap: 8 }} keyboardShouldPersistTaps="handled">
         {note ? <Text style={{ color: c.textMuted, fontSize: 12, textAlign: "center", marginBottom: 6 }}>{note}</Text> : null}
         {messages.length === 0 ? <Text style={{ color: c.textMuted, textAlign: "center", marginTop: 20 }}>💬 No messages yet.</Text> : null}
         {messages.map((m) => {
@@ -132,7 +151,7 @@ export function ChatView({ messages, mine, onSend, note }: { messages: Message[]
           {busy ? <ActivityIndicator color="#fff" size="small" /> : <Text style={{ color: "#fff", fontSize: 18 }}>➤</Text>}
         </Pressable>
       </View>
-    </KeyboardAvoidingView>
+    </View>
   );
 }
 
