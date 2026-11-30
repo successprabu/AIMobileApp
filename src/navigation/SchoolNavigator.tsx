@@ -28,6 +28,7 @@ import SubmissionsScreen from "../screens/school/life/SubmissionsScreen";
 import ParentLeaveScreen from "../screens/school/life/ParentLeaveScreen";
 import ParentMessagesScreen from "../screens/school/life/ParentMessagesScreen";
 import FoodScreen from "../screens/school/fun/FoodScreen";
+import ParentAskScreen from "../screens/school/life/ParentAskScreen";
 import BirthdaysScreen from "../screens/school/fun/BirthdaysScreen";
 import ParentHomeScreen from "../screens/school/ParentHomeScreen";
 import StaffHomeScreen from "../screens/school/StaffHomeScreen";
@@ -73,6 +74,7 @@ export type SchoolStackParamList = {
   ParentLeave: undefined;
   ParentMessages: undefined;
   SchoolFood: undefined;
+  ParentAsk: undefined;
   SchoolBirthdays: undefined;
 };
 
@@ -108,6 +110,7 @@ const TITLES: Record<string, string> = {
   ParentLeave: "Leave",
   ParentMessages: "Messages to school",
   SchoolFood: "Food menu",
+  ParentAsk: "Ask about my child",
   SchoolBirthdays: "Birthdays",
 };
 
@@ -221,6 +224,7 @@ function SchoolStack() {
           <Stack.Screen name="ParentLeave" component={ParentLeaveScreen} />
           <Stack.Screen name="ParentMessages" component={ParentMessagesScreen} />
           <Stack.Screen name="SchoolFood" component={FoodScreen} />
+          <Stack.Screen name="ParentAsk" component={ParentAskScreen} />
           <Stack.Screen name="SchoolBirthdays" component={BirthdaysScreen} />
         </>
       )}

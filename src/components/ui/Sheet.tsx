@@ -2,16 +2,18 @@ import React from "react";
 import { Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { IconButton, Portal, Text } from "react-native-paper";
 import { useAppTheme } from "../../hooks/useAppTheme";
+import { useKeyboardHeight } from "../../hooks/useKeyboardHeight";
 
 /** Bottom sheet that slides up over the screen; tap outside or × to close. */
 export default function Sheet({ visible, title, onClose, children }: { visible: boolean; title?: string; onClose: () => void; children: React.ReactNode }) {
   const { theme } = useAppTheme();
   const c = theme.colors;
+  const kb = useKeyboardHeight();
   return (
     <Portal>
       <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
         <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Close" />
-        <View style={[styles.sheet, { backgroundColor: c.surface }]}>
+        <View style={[styles.sheet, { backgroundColor: c.surface, paddingBottom: kb }]}>
           <View style={[styles.grabber, { backgroundColor: c.border }]} />
           {!!title && (
             <View style={styles.head}>

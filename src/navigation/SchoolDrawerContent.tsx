@@ -26,7 +26,7 @@ const PARENT_ITEMS: { label: string; emoji: string; section?: ParentSection; scr
   { label: "Ask for leave", emoji: "🗓️", screen: "ParentLeave" },
   { label: "Messages to school", emoji: "💬", screen: "ParentMessages" },
   { label: "Bus", emoji: "🚌", section: "bus" },
-  { label: "Ask about my child", emoji: "🤖", section: "ask" },
+  { label: "Ask about my child", emoji: "🤖", screen: "ParentAsk" },
 ];
 
 const ROLE: Record<string, string> = { superadmin: "Super admin", admin: "School admin", teacher: "Teaching staff", nonteaching: "Office staff", parent: "Parent" };
