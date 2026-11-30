@@ -84,7 +84,7 @@ const tt = StyleSheet.create({
 });
 
 /** Chat bubbles + a box to write. `mine` is who "I" am (parent or staff). */
-export function ChatView({ messages, mine, onSend, note }: { messages: Message[]; mine: "parent" | "staff"; onSend: (text: string) => Promise<void>; note?: string }) {
+export function ChatView({ messages, mine, onSend, note, quick, busyText }: { messages: Message[]; mine: "parent" | "staff"; onSend: (text: string) => Promise<void>; note?: string; quick?: string[]; busyText?: string }) {
   const { theme } = useAppTheme();
   const c = theme.colors;
   const [text, setText] = useState("");
@@ -113,8 +113,8 @@ export function ChatView({ messages, mine, onSend, note }: { messages: Message[]
       hide.remove();
     };
   }, []);
-  const send = async () => {
-    const t = text.trim();
+  const send = async (q?: string) => {
+    const t = (q ?? text).trim();
     if (t.length < 2 || busy) return;
     setBusy(true);
     setError("");
@@ -144,7 +144,17 @@ export function ChatView({ messages, mine, onSend, note }: { messages: Message[]
           );
         })}
       </ScrollView>
+      {busy && busyText ? <Text style={{ color: c.textMuted, paddingHorizontal: 14, paddingBottom: 6 }}>{busyText}</Text> : null}
       {error ? <Text style={{ color: c.danger, paddingHorizontal: 14 }}>{error}</Text> : null}
+      {quick?.length ? (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 8, paddingHorizontal: 10, paddingVertical: 6 }} style={{ flexGrow: 0 }}>
+          {quick.map((q) => (
+            <Pressable key={q} disabled={busy} onPress={() => void send(q)} style={[chat.quick, { borderColor: c.border, backgroundColor: c.surface }]}>
+              <Text style={{ color: c.text, fontSize: 13 }}>{q}</Text>
+            </Pressable>
+          ))}
+        </ScrollView>
+      ) : null}
       <View style={[chat.bar, { backgroundColor: c.surface, borderTopColor: c.border }]}>
         <TextInput mode="outlined" dense multiline value={text} onChangeText={setText} placeholder="Write a message" maxLength={1000} style={{ flex: 1, maxHeight: 110 }} activeOutlineColor={SCHOOL_GREEN} />
         <Pressable onPress={() => void send()} disabled={busy || text.trim().length < 2} style={[chat.send, { opacity: busy || text.trim().length < 2 ? 0.5 : 1 }]} accessibilityRole="button" accessibilityLabel="Send">
@@ -159,5 +169,6 @@ const chat = StyleSheet.create({
   bubble: { maxWidth: "82%", padding: 10, borderRadius: 16, alignSelf: "flex-start" },
   me: { alignSelf: "flex-end", backgroundColor: SCHOOL_GREEN },
   bar: { flexDirection: "row", alignItems: "center", gap: 8, padding: 10, borderTopWidth: 1 },
+  quick: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7 },
   send: { width: 46, height: 46, borderRadius: 23, backgroundColor: SCHOOL_GREEN, alignItems: "center", justifyContent: "center" },
 });

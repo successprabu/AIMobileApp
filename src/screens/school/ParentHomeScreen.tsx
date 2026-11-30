@@ -12,7 +12,6 @@ import {
   parentCampus,
   parentChildren,
   parentCirculars,
-  parentAsk,
   parentPayAvailable,
   parentPayLink,
   schoolError,
@@ -91,9 +90,6 @@ export default function ParentHomeScreen() {
   const [payBusy, setPayBusy] = useState(false);
   const [payErr, setPayErr] = useState("");
   const [month, setMonth] = useState(() => new Date().toISOString().slice(0, 7));
-  const [question, setQuestion] = useState("");
-  const [answer, setAnswer] = useState("");
-  const [asking, setAsking] = useState(false);
 
   const load = useCallback(async () => {
     setError("");
@@ -149,21 +145,6 @@ export default function ParentHomeScreen() {
       setPayErr(schoolError(e, "Could not start the payment. Please try again."));
     } finally {
       setPayBusy(false);
-    }
-  };
-
-  const ask = async (q?: string) => {
-    const text = (q ?? question).trim();
-    if (!child || text.length < 3) return;
-    setQuestion(text);
-    setAsking(true);
-    setAnswer("");
-    try {
-      setAnswer(await parentAsk(child.student.id, text));
-    } catch (e) {
-      setAnswer(schoolError(e, "Could not answer now. Please try again."));
-    } finally {
-      setAsking(false);
     }
   };
 
@@ -483,27 +464,14 @@ export default function ParentHomeScreen() {
           </Section>
 
           <View onLayout={spot("ask")} />
-          <Section c={c} icon="robot-happy-outline" title="🤖 Ask about your child">
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingBottom: 6 }}>
-              {["How is the attendance?", "Any fee due?", "How were the last exam marks?", "வருகை எப்படி உள்ளது?"].map((q) => (
-                <Pressable key={q} onPress={() => void ask(q)} style={styles.chip}>
-                  <Text style={{ color: c.text }}>{q}</Text>
-                </Pressable>
-              ))}
-            </ScrollView>
-            <TextInput
-              mode="outlined"
-              dense
-              value={question}
-              onChangeText={setQuestion}
-              placeholder="Type a question (English or Tamil)"
-              onSubmitEditing={() => void ask()}
-              right={<TextInput.Icon icon="send" onPress={() => void ask()} disabled={asking} />}
-              activeOutlineColor={SCHOOL_GREEN}
-            />
-            {asking ? <ActivityIndicator style={{ marginTop: 8 }} color={SCHOOL_GREEN} /> : null}
-            {answer ? <Text style={{ color: c.text, marginTop: 8, lineHeight: 21 }}>{answer}</Text> : null}
-          </Section>
+          <Pressable onPress={() => openSchoolScreen("ParentAsk")} style={[styles.post, { flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 12 }]} accessibilityRole="button">
+            <Text style={{ fontSize: 26 }}>🤖</Text>
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: c.text, fontWeight: "800" }}>Ask about your child</Text>
+              <Text style={styles.small}>Attendance, fees, marks — in English or Tamil</Text>
+            </View>
+            <MaterialCommunityIcons name="chevron-right" size={22} color={c.textMuted} />
+          </Pressable>
         </>
       ) : null}
     </ScrollView>

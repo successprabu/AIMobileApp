@@ -1,9 +1,10 @@
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, FlatList, Linking, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { Button, Chip, FAB, IconButton, Menu, Portal, Snackbar, Text, TextInput } from "react-native-paper";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useFocusEffect, useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import { useKeyboardHeight } from "../../hooks/useKeyboardHeight";
 import { useAppTheme } from "../../hooks/useAppTheme";
 import type { MainStackParamList } from "../../navigation/types";
 import {
@@ -404,17 +405,23 @@ function BookingDetail({ id, onClose, onChanged, onEdit }: { id: number | null; 
   const paid = b ? b.advance + b.rcdAmount : 0;
   const ev = eventStyle(b?.eventType);
   const due = b ? b.totalAmount - b.discount : 0;
+  // Keyboard: lift the sheet and keep the reason box in view while typing.
+  const kb = useKeyboardHeight();
+  const detailScroll = useRef<ScrollView>(null);
+  useEffect(() => {
+    if (kb && ask) setTimeout(() => detailScroll.current?.scrollToEnd({ animated: true }), 80);
+  }, [kb, ask]);
 
   return (
     <Portal>
       <Modal visible={id != null} transparent animationType="slide" onRequestClose={onClose}>
         <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Close" />
-        <View style={[styles.sheet, { backgroundColor: c.surface }]}>
+        <View style={[styles.sheet, { backgroundColor: c.surface, paddingBottom: kb }]}>
           <View style={[styles.grabber, { backgroundColor: c.border }]} />
           {!b ? (
             error ? <Text style={{ color: c.danger, padding: 20 }}>{error}</Text> : <ActivityIndicator style={{ margin: 40 }} color={c.primary} />
           ) : (
-            <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 32 }}>
+            <ScrollView ref={detailScroll} contentContainerStyle={{ padding: 20, paddingBottom: 32 }} keyboardShouldPersistTaps="handled">
               <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
                 <View style={[styles.evIcon, { backgroundColor: `${ev.color}1f` }]}>
                   <MaterialCommunityIcons name={ev.icon} size={24} color={ev.color} />
