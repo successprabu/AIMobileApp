@@ -16,6 +16,7 @@ import {
   listMyMahals,
   PAY_METHODS,
   recordPayment,
+  recordRefund,
   setBookingStatus,
   toDay,
   type Booking,
@@ -30,6 +31,7 @@ import { getInvoice, markReminder } from "../../api/mahalOps";
 import { hallMessage, invoiceMessage, openWhatsApp, shareInvoicePdf } from "../../utils/hallMessages";
 import { useMessageLang, useTx } from "../../i18n/site";
 import EventChecklist from "../../components/mahal/EventChecklist";
+import { ChargesEditor, PaymentsList, num, totalsOf } from "../../components/mahal/Settlement";
 
 const TABS: { key: string; label: string; count: keyof BookingCounts }[] = [
   { key: "Pending", label: "Requests", count: "Pending" },
@@ -334,6 +336,13 @@ function BookingDetail({ id, onClose, onChanged, onEdit }: { id: number | null; 
   const [paying, setPaying] = useState(false);
   const [amount, setAmount] = useState("");
   const [method, setMethod] = useState("Cash");
+  const [note, setNote] = useState("");
+  // Refund when cancelling (refundNow) or later (refunding); final bill editor (charging).
+  const [refundNow, setRefundNow] = useState("");
+  const [refunding, setRefunding] = useState(false);
+  const [charging, setCharging] = useState(false);
+  const [payKey, setPayKey] = useState(0);
+  const [hall, setHall] = useState<Mahal | null>(null);
   const [invoicing, setInvoicing] = useState<"" | "pdf" | "wa">("");
   const { user } = useAuth();
   const staff = user?.userType === "MS";
@@ -373,44 +382,70 @@ function BookingDetail({ id, onClose, onChanged, onEdit }: { id: number | null; 
     setError("");
     setAsk(null);
     setPaying(false);
+    setRefunding(false);
+    setCharging(false);
     void getBooking(id).then((r) => (r.ok ? setB(r.data ?? null) : setError(r.message)));
   }, [id]);
+  // The hall's details for receipts and its electricity price for the final bill.
+  useEffect(() => {
+    if (!b?.mahalId) return;
+    void listMyMahals().then((r) => r.ok && setHall((r.data ?? []).find((m) => m.id === b.mahalId) ?? null));
+  }, [b?.mahalId]);
+  const updated = (nb: Booking, msg: string) => {
+    setB(nb);
+    setPayKey((k) => k + 1);
+    onChanged(msg);
+  };
 
-  const change = async (status: MahalBookingStatus, why?: string) => {
+  const change = async (status: MahalBookingStatus, why?: string, refund?: { amount: number; method: string }) => {
     if (!b) return;
     setBusy(true);
-    const r = await setBookingStatus(b.id, status, why);
+    const r = await setBookingStatus(b.id, status, why, refund);
     setBusy(false);
     if (r.ok && r.data) {
-      setB(r.data);
       setAsk(null);
       setReason("");
-      onChanged(r.message || "Saved");
+      setRefundNow("");
+      updated(r.data, r.message || "Saved");
     } else setError(r.message);
+  };
+
+  const refund = async () => {
+    if (!b) return;
+    setBusy(true);
+    const r = await recordRefund(b.id, Number(amount), method, note.trim());
+    setBusy(false);
+    if (r.ok && r.data) {
+      setRefunding(false);
+      updated(r.data, tx(r.message || "Refund recorded."));
+    } else setError(tx(r.message));
   };
 
   const pay = async () => {
     if (!b) return;
     setBusy(true);
-    const r = await recordPayment(b.id, Number(amount), method);
+    const r = await recordPayment(b.id, Number(amount), method, note.trim());
     setBusy(false);
     if (r.ok && r.data) {
-      setB(r.data);
       setPaying(false);
-      onChanged("Payment recorded");
+      updated(r.data, "Payment recorded");
     } else setError(r.message);
   };
 
   const s = b ? effectiveStatus(b) : null;
-  const paid = b ? b.advance + b.rcdAmount : 0;
+  const t = totalsOf(b);
+  const paid = t.paid;
   const ev = eventStyle(b?.eventType);
-  const due = b ? b.totalAmount - b.discount : 0;
+  const due = t.bill;
+  const live = !!b && (b.status === "Confirmed" || b.status === "Completed");
+  const ended = !!b && (b.status === "Cancelled" || b.status === "Rejected");
+  const refundAmt = Number(refundNow) || 0;
   // Keyboard: lift the sheet and keep the reason box in view while typing.
   const kb = useKeyboardHeight();
   const detailScroll = useRef<ScrollView>(null);
   useEffect(() => {
-    if (kb && ask) setTimeout(() => detailScroll.current?.scrollToEnd({ animated: true }), 80);
-  }, [kb, ask]);
+    if (kb && (ask || refunding)) setTimeout(() => detailScroll.current?.scrollToEnd({ animated: true }), 80);
+  }, [kb, ask, refunding]);
 
   return (
     <Portal>
@@ -479,18 +514,57 @@ function BookingDetail({ id, onClose, onChanged, onEdit }: { id: number | null; 
                   </Text>
                 )}
                 {b.discount > 0 && <Line label="Discount" value={`− ${formatInr(b.discount)}`} />}
+                {(b.extraAmount ?? 0) > 0 && <Line label={tx("Extra charges")} value={`+ ${formatInr(b.extraAmount)}`} />}
+                {!!b.extraCharges?.length && (
+                  <Text style={{ color: c.textMuted, fontSize: 12, marginBottom: 4 }}>{b.extraCharges.map((x) => `${x.name} ${formatInr(x.amount)}`).join(" · ")}</Text>
+                )}
                 <Line label="Received" value={`${formatInr(paid)}${b.payMethod ? ` · ${b.payMethod}` : ""}`} />
-                <View style={[styles.line, { marginTop: 4 }]}>
-                  <Text style={{ color: c.text, fontWeight: "800" }}>Balance</Text>
-                  <Text style={{ color: b.balance > 0 ? c.warning : c.success, fontWeight: "800", fontSize: 18 }}>{formatInr(b.balance)}</Text>
-                </View>
-                {due > 0 && (
+                {t.refunded > 0 && <Line label={tx("Refunded")} value={`− ${formatInr(t.refunded)}`} />}
+                {ended ? (
+                  <View style={[styles.line, { marginTop: 4 }]}>
+                    <Text style={{ color: c.text, fontWeight: "800" }}>{tx("Kept by the hall")}</Text>
+                    <Text style={{ color: c.text, fontWeight: "800", fontSize: 18 }}>{formatInr(t.kept)}</Text>
+                  </View>
+                ) : (
+                  <View style={[styles.line, { marginTop: 4 }]}>
+                    <Text style={{ color: c.text, fontWeight: "800" }}>Balance</Text>
+                    <Text style={{ color: b.balance > 0 ? c.warning : c.success, fontWeight: "800", fontSize: 18 }}>{formatInr(b.balance)}</Text>
+                  </View>
+                )}
+                {!ended && due > 0 && (
                   <View style={[styles.progress, { backgroundColor: c.border }]}>
                     <View style={{ width: `${Math.min(100, (paid / due) * 100)}%`, backgroundColor: c.success, height: "100%", borderRadius: 4 }} />
                   </View>
                 )}
-                {(b.status === "Confirmed" || b.status === "Completed") && b.balance > 0 && !paying && (
-                  <Button mode="outlined" icon="cash-plus" style={{ marginTop: 12 }} onPress={() => { setAmount(String(b.balance)); setPaying(true); }}>Record payment</Button>
+                {live && b.balance > 0 && !paying && (
+                  <Button mode="outlined" icon="cash-plus" style={{ marginTop: 12 }} onPress={() => { setAmount(String(b.balance)); setNote(""); setPaying(true); }}>Record payment</Button>
+                )}
+                {live && !charging && (
+                  <Button mode="outlined" icon="flash-outline" textColor={c.warning} style={{ marginTop: 8 }} onPress={() => setCharging(true)}>
+                    {tx((b.extraAmount ?? 0) > 0 ? "Edit final bill" : "Final bill: electricity and extra charges")}
+                  </Button>
+                )}
+                {ended && !staff && t.refundable > 0 && !refunding && (
+                  <Button mode="outlined" icon="cash-refund" textColor={c.danger} style={{ marginTop: 12 }} onPress={() => { setAmount(String(t.refundable)); setNote(""); setRefunding(true); }}>
+                    {tx("Record refund")}
+                  </Button>
+                )}
+                {refunding && (
+                  <View style={{ marginTop: 12, gap: 8 }}>
+                    <Text style={{ color: c.textMuted }}>{tx("Left to refund: {{amount}}", { amount: formatInr(t.refundable) })}</Text>
+                    <TextInput mode="outlined" label={tx("Amount refunded")} keyboardType="numeric" value={amount} onChangeText={(v) => setAmount(num(v))} left={<TextInput.Affix text="₹" />} />
+                    <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                      {PAY_METHODS.map((m) => (
+                        <Chip key={m} selected={method === m} onPress={() => setMethod(m)} style={{ marginRight: 6 }}>{m}</Chip>
+                      ))}
+                    </ScrollView>
+                    <TextInput mode="outlined" label={tx("Note (optional)")} value={note} onChangeText={setNote} maxLength={200} />
+                    <View style={{ flexDirection: "row", gap: 8, justifyContent: "flex-end" }}>
+                      <Button onPress={() => setRefunding(false)} disabled={busy}>{tx("Close")}</Button>
+                      <Button mode="contained" buttonColor={c.danger} onPress={() => void refund()} loading={busy}
+                        disabled={busy || !(Number(amount) > 0) || Number(amount) > t.refundable}>{tx("Save")}</Button>
+                    </View>
+                  </View>
                 )}
                 {paying && (
                   <View style={{ marginTop: 12, gap: 8 }}>
@@ -500,6 +574,7 @@ function BookingDetail({ id, onClose, onChanged, onEdit }: { id: number | null; 
                         <Chip key={m} selected={method === m} onPress={() => setMethod(m)} style={{ marginRight: 6 }}>{m}</Chip>
                       ))}
                     </ScrollView>
+                    <TextInput mode="outlined" label={tx("Note (optional)")} value={note} onChangeText={setNote} maxLength={200} placeholder={tx("Printed on the receipt, e.g. second instalment")} />
                     <View style={{ flexDirection: "row", gap: 8, justifyContent: "flex-end" }}>
                       <Button onPress={() => setPaying(false)} disabled={busy}>Cancel</Button>
                       <Button mode="contained" onPress={pay} loading={busy} disabled={busy || !(Number(amount) > 0)}>Save</Button>
@@ -508,7 +583,12 @@ function BookingDetail({ id, onClose, onChanged, onEdit }: { id: number | null; 
                 )}
               </Section>
 
-              {(b.status === "Confirmed" || b.status === "Completed") && (
+              {charging && (
+                <ChargesEditor booking={b} hall={hall} onCancel={() => setCharging(false)} onSaved={(nb, msg) => { setCharging(false); updated(nb, msg); }} />
+              )}
+              {b.status !== "Pending" && <PaymentsList booking={b} hall={hall} reloadKey={payKey} onError={setError} />}
+
+              {(live || (b.status === "Cancelled" && paid > 0)) && (
                 <View style={{ marginTop: 14, gap: 8 }}>
                   <View style={{ flexDirection: "row", gap: 8 }}>
                     <Button mode="outlined" icon="file-pdf-box" style={{ flex: 1 }} loading={invoicing === "pdf"} disabled={!!invoicing} onPress={() => void invoice("pdf")}>
@@ -538,9 +618,31 @@ function BookingDetail({ id, onClose, onChanged, onEdit }: { id: number | null; 
                 <View style={{ marginTop: 16, gap: 8 }}>
                   <Text style={{ color: c.text, fontWeight: "700" }}>{ask === "Rejected" ? "Decline this request?" : "Cancel this booking?"}</Text>
                   <TextInput mode="outlined" label="Reason (the customer sees this)" value={reason} onChangeText={setReason} multiline />
+                  {t.refundable > 0 && (
+                    <View style={{ gap: 8, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: c.border }}>
+                      <Text style={{ color: c.text, fontWeight: "700" }}>{tx("Money paid: {{amount}}", { amount: formatInr(t.refundable) })}</Text>
+                      <Text style={{ color: c.textMuted, fontSize: 12 }}>{tx("Enter what you give back now. Leave it empty if you keep everything or will refund later.")}</Text>
+                      <TextInput mode="outlined" dense label={tx("Refund now")} keyboardType="numeric" value={refundNow} onChangeText={(v) => setRefundNow(num(v))} left={<TextInput.Affix text="₹" />}
+                        error={refundAmt > t.refundable} />
+                      <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                        <Chip onPress={() => setRefundNow(String(t.refundable))} style={{ marginRight: 6 }} compact>{tx("Full refund")}</Chip>
+                        <Chip onPress={() => setRefundNow(String(Math.round((t.refundable / 2) * 100) / 100))} style={{ marginRight: 6 }} compact>{tx("Half")}</Chip>
+                        <Chip onPress={() => setRefundNow("")} style={{ marginRight: 12 }} compact>{tx("No refund")}</Chip>
+                        {refundAmt > 0 && PAY_METHODS.map((m) => (
+                          <Chip key={m} selected={method === m} onPress={() => setMethod(m)} style={{ marginRight: 6 }} compact>{m}</Chip>
+                        ))}
+                      </ScrollView>
+                      <Text style={{ color: refundAmt > t.refundable ? c.danger : c.textMuted, fontSize: 12 }}>
+                        {refundAmt > t.refundable
+                          ? tx("The refund cannot be more than what was paid.")
+                          : tx("The hall keeps {{amount}} as the cancellation charge.", { amount: formatInr(Math.max(0, t.refundable - refundAmt)) })}
+                      </Text>
+                    </View>
+                  )}
                   <View style={{ flexDirection: "row", gap: 8, justifyContent: "flex-end" }}>
                     <Button onPress={() => setAsk(null)} disabled={busy}>Back</Button>
-                    <Button mode="contained" buttonColor={c.danger} loading={busy} disabled={busy || reason.trim().length < 3} onPress={() => change(ask, reason.trim())}>
+                    <Button mode="contained" buttonColor={c.danger} loading={busy} disabled={busy || reason.trim().length < 3 || refundAmt > t.refundable}
+                      onPress={() => change(ask, reason.trim(), refundAmt > 0 ? { amount: refundAmt, method } : undefined)}>
                       {ask === "Rejected" ? "Decline" : "Cancel booking"}
                     </Button>
                   </View>
@@ -551,7 +653,7 @@ function BookingDetail({ id, onClose, onChanged, onEdit }: { id: number | null; 
                 <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap", marginTop: 16 }}>
                   {b.status === "Confirmed" && s === "Completed" && <Button icon="check-all" onPress={() => change("Completed")} disabled={busy}>Mark completed</Button>}
                   {b.status === "Confirmed" && !staff && <Button icon="calendar-remove" textColor={c.danger} onPress={() => setAsk("Cancelled")} disabled={busy}>Cancel booking</Button>}
-                  {b.status === "Cancelled" && <Button icon="undo" onPress={() => change("Confirmed")} disabled={busy}>Restore booking</Button>}
+                  {b.status === "Cancelled" && !(t.refunded > 0) && <Button icon="undo" onPress={() => change("Confirmed")} disabled={busy}>Restore booking</Button>}
                   {b.status === "Rejected" && <Button icon="undo" onPress={() => change("Pending")} disabled={busy}>Reopen request</Button>}
                   {b.status === "Completed" && <Button icon="undo" onPress={() => change("Confirmed")} disabled={busy}>Mark not completed</Button>}
                 </View>

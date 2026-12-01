@@ -51,6 +51,9 @@ export type Mahal = {
   muhurthamPrice?: number | null;
   weekdayDiscount?: number | null;
   specialDates?: string[];
+  /** Booking terms (printed on invoices and receipts) and the electricity price per unit for the final bill. */
+  terms?: string | null;
+  ebUnitRate?: number | null;
   pendingRequests?: number;
   upcomingEvents?: number;
 };
@@ -85,6 +88,28 @@ export type Booking = {
   packageName?: string | null;
   addonIds?: number[];
   addons?: { id: number; name: string; amount: number }[];
+  // Payments and final settlement
+  /** Final bill after the event (electricity, generator, extra hours, damage…), added to the balance. */
+  extraAmount?: number;
+  extraCharges?: ExtraCharge[];
+  /** Advance + payments received. */
+  paid?: number;
+  /** Money given back after a cancellation. */
+  refundAmount?: number;
+  termsAccepted?: string | null;
+};
+
+export type ExtraCharge = { name: string; qty?: number | null; rate?: number | null; meterFrom?: number | null; meterTo?: number | null; amount: number; note?: string | null };
+export type PaymentLine = {
+  id: number;
+  /** RC-<hall>-<id> for payments, RF-<hall>-<id> for refunds. */
+  receiptNo: string;
+  kind: "Payment" | "Refund";
+  amount: number;
+  payMethod?: string | null;
+  note?: string | null;
+  date: string;
+  online: boolean;
 };
 
 export type BookingCounts = { Pending: number; Upcoming: number; Completed: number; Cancelled: number; All: number };
@@ -140,10 +165,19 @@ export const listBookings = (params: Record<string, unknown>) =>
   call<{ items: Booking[]; total: number; counts: BookingCounts }>("get", `${R}Bookings`, undefined, params);
 export const getBooking = (id: number) => call<Booking>("get", `${R}Booking`, undefined, { id });
 export const saveBooking = (booking: Record<string, unknown>) => call<Booking>("post", `${R}SaveBooking`, booking);
-export const setBookingStatus = (id: number, status: MahalBookingStatus, reason?: string) =>
-  call<Booking>("post", `${R}SetStatus`, { id, status, reason });
-export const recordPayment = (id: number, amount: number, payMethod: string) =>
-  call<Booking>("post", `${R}RecordPayment`, { id, amount, payMethod });
+/** refund (when cancelling or declining): money given back now. */
+export const setBookingStatus = (id: number, status: MahalBookingStatus, reason?: string, refund?: { amount: number; method: string }) =>
+  call<Booking>("post", `${R}SetStatus`, { id, status, reason, refundAmount: refund?.amount || undefined, refundMethod: refund?.method || undefined });
+export const recordPayment = (id: number, amount: number, payMethod: string, note?: string) =>
+  call<Booking>("post", `${R}RecordPayment`, { id, amount, payMethod, note: note || undefined });
+/** Every payment and refund on a booking, each with a receipt number. */
+export const listPayments = (id: number) =>
+  call<{ items: PaymentLine[]; paid: number; refunded: number; unlogged: number }>("get", `${R}Payments`, undefined, { id });
+/** Money given back after a cancellation (owner only). */
+export const recordRefund = (id: number, amount: number, payMethod: string, note?: string) =>
+  call<Booking>("post", `${R}RecordRefund`, { id, amount, payMethod, note: note || undefined });
+/** Final bill: the full list of extra charges (replaces the saved one). Amounts are worked out on the server. */
+export const saveCharges = (id: number, charges: Partial<ExtraCharge>[]) => call<Booking>("post", `${R}SaveCharges`, { id, charges });
 
 export const getStates = (countryId = 1) => call<{ id: number; stateName: string }[]>("get", "DropDown/GetStateDropDown", undefined, { countryId });
 export const getDistricts = (stateId: number) =>

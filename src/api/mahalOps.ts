@@ -30,6 +30,9 @@ export type Billing = {
   razorpayKeyId: string;
   /** Empty keeps the saved secret. */
   razorpayKeySecret: string;
+  /** Booking terms (empty clears them) and price per electricity unit (0 clears it). */
+  terms?: string;
+  ebUnitRate?: number;
 };
 export type Invoice = {
   invoiceNo: number;
@@ -47,6 +50,7 @@ export type Invoice = {
     gstEnabled?: boolean;
     gstin?: string | null;
     gstRate: number;
+    terms?: string | null;
   };
   booking: {
     id: number;
@@ -58,11 +62,17 @@ export type Invoice = {
     guestCount?: number | null;
     fromDate: string;
     toDate: string;
+    status?: string;
+    cancelReason?: string | null;
+    termsAcceptedDt?: string | null;
   };
   /** Hall rent, package and add-on lines (Phase 2); older servers send none. */
   lines?: { label: string; qty: number; amount: number }[];
-  amounts: { rent: number; discount: number; total: number; taxable: number; cgst: number; sgst: number; paid: number; balance: number };
-  payments: { id: number; amount: number; payMethod?: string | null; date: string; online: boolean }[];
+  /** Final bill: extra charges after the event. */
+  charges?: import("./mahal").ExtraCharge[];
+  amounts: { rent: number; discount: number; extra?: number; total: number; taxable: number; cgst: number; sgst: number; paid: number; refunded?: number; balance: number };
+  payments: { id: number; receiptNo?: string; amount: number; payMethod?: string | null; note?: string | null; date: string; online: boolean }[];
+  refunds?: { id: number; receiptNo?: string; amount: number; payMethod?: string | null; note?: string | null; date: string }[];
 };
 export type ReminderKind = "tomorrow" | "balance" | "thanks" | "moitech";
 export type Reminder = {

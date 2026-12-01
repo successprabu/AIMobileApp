@@ -1,7 +1,7 @@
 import { Linking } from "react-native";
 import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
-import { fmtRange } from "../api/mahal";
+import { fmtRange, type Booking, type Mahal, type PaymentLine } from "../api/mahal";
 import type { Invoice, Reminder } from "../api/mahalOps";
 import { formatInr } from "./formatCurrency";
 
@@ -69,7 +69,18 @@ export function invoiceHtml(inv: Invoice): string {
     .filter(Boolean).map(esc).join(", ");
   // Package and add-on lines when the booking has them (the hall rent line is the rest of the total).
   const base: [string, number][] = inv.lines?.length ? inv.lines.map((l) => [l.label, l.amount] as [string, number]) : [["Hall rent", a.rent]];
-  const rows: [string, number][] = [...base, ...(a.discount > 0 ? ([["Discount", -a.discount]] as [string, number][]) : [])];
+  const unit = (c: NonNullable<Invoice["charges"]>[number]) =>
+    c.meterFrom != null && c.meterTo != null
+      ? ` (meter ${c.meterFrom} → ${c.meterTo} = ${c.qty} units × ${formatInr(c.rate)})`
+      : c.qty && c.qty !== 1 ? ` (${c.qty} × ${formatInr(c.rate)})` : "";
+  const rows: [string, number][] = [
+    ...base,
+    ...(a.discount > 0 ? ([["Discount", -a.discount]] as [string, number][]) : []),
+    // Final bill: extra charges after the event.
+    ...(inv.charges ?? []).map((c) => [`${c.name}${unit(c)}${c.note ? ` · ${c.note}` : ""}`, c.amount] as [string, number]),
+  ];
+  const cancelled = inv.booking.status === "Cancelled" || inv.booking.status === "Rejected";
+  const refunds = inv.refunds ?? [];
   return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(inv.invoiceNumber)}</title>
 <style>
   @page { size: A4; margin: 16mm; }
@@ -81,6 +92,7 @@ export function invoiceHtml(inv: Invoice): string {
   .total td { font-weight: 700; font-size: 15px; border-top: 2px solid #0f172a; }
   .box { display: flex; justify-content: space-between; gap: 24px; margin-top: 16px; }
   .foot { margin-top: 32px; font-size: 11px; color: #64748b; }
+  .terms { margin-top: 24px; padding: 12px; border: 1px solid #e2e8f0; border-radius: 8px; font-size: 11.5px; line-height: 1.5; }
 </style></head><body>
 <div class="top"><div><h1>${esc(h.mahalName)}</h1><div class="muted">${address}</div>
 ${h.contactNumber ? `<div>Phone: ${esc(h.contactNumber)}</div>` : ''}${gst ? `<div><b>GSTIN: ${esc(h.gstin)}</b></div>` : ''}</div>
@@ -95,8 +107,12 @@ ${gst ? `<tr><td>Taxable value (SAC 997212)</td><td class="right">${esc(formatIn
 <tr><td>SGST @ ${h.gstRate / 2}%</td><td class="right">${esc(formatInr(a.sgst))}</td></tr>` : ''}
 <tr class="total"><td>Total${gst ? ' (incl. GST)' : ''}</td><td class="right">${esc(formatInr(a.total))}</td></tr></table>
 <table><tr><th>Payments received</th><th>Method</th><th class="right">Amount (₹)</th></tr>
-${inv.payments.length ? inv.payments.map((p) => `<tr><td>${day(p.date)}</td><td>${esc(p.payMethod || '')}${p.online ? ' (online)' : ''}</td><td class="right">${esc(formatInr(p.amount))}</td></tr>`).join('') : `<tr><td colspan="2">Paid so far</td><td class="right">${esc(formatInr(a.paid))}</td></tr>`}
-<tr class="total"><td colspan="2">Balance due</td><td class="right">${esc(formatInr(a.balance))}</td></tr></table>
+${inv.payments.length ? inv.payments.map((p) => `<tr><td>${day(p.date)}${p.receiptNo ? ` · ${esc(p.receiptNo)}` : ''}</td><td>${esc(p.payMethod || '')}${p.online ? ' (online)' : ''}</td><td class="right">${esc(formatInr(p.amount))}</td></tr>`).join('') : `<tr><td colspan="2">Paid so far</td><td class="right">${esc(formatInr(a.paid))}</td></tr>`}
+${refunds.map((p) => `<tr><td>${day(p.date)} · Refund ${esc(p.receiptNo || '')}</td><td>${esc(p.payMethod || '')}</td><td class="right">− ${esc(formatInr(p.amount))}</td></tr>`).join('')}
+${cancelled
+    ? `<tr class="total"><td colspan="2">Booking cancelled${inv.booking.cancelReason ? ` (${esc(inv.booking.cancelReason)})` : ''}. Kept as cancellation charge</td><td class="right">${esc(formatInr(Math.max(0, a.paid - (a.refunded ?? 0))))}</td></tr>`
+    : `<tr class="total"><td colspan="2">Balance due</td><td class="right">${esc(formatInr(a.balance))}</td></tr>`}</table>
+${h.terms ? `<div class="terms"><b>Terms and conditions</b><div>${esc(h.terms).replace(/\n/g, '<br>')}</div>${inv.booking.termsAcceptedDt ? `<div class="muted">Accepted by the customer online on ${day(inv.booking.termsAcceptedDt)}.</div>` : ''}</div>` : ''}
 <div class="foot">This is a computer-generated invoice. Made with My Success · mysuccess.azurewebsites.net</div>
 </body></html>`;
 }
@@ -106,6 +122,66 @@ export async function shareInvoicePdf(inv: Invoice): Promise<void> {
   const { uri } = await Print.printToFileAsync({ html: invoiceHtml(inv) });
   if (await Sharing.isAvailableAsync()) {
     await Sharing.shareAsync(uri, { mimeType: "application/pdf", dialogTitle: inv.invoiceNumber, UTI: "com.adobe.pdf" });
+  } else {
+    await Print.printAsync({ uri });
+  }
+}
+
+/* ------------------------------------------------------------------ receipts (one payment or refund) */
+
+/** WhatsApp text for one payment or refund. lang "ta" gives Tamil. Same text as the website. */
+export function receiptMessage(p: PaymentLine, b: Booking, hallName: string, lang: string): string {
+  const d = new Date(p.date).toLocaleDateString("en-IN");
+  const by = p.payMethod ? (lang === "ta" ? ` (${p.payMethod})` : ` by ${p.payMethod}`) : "";
+  if (lang === "ta") {
+    return p.kind === "Refund"
+      ? `வணக்கம் ${b.customerName}, ${hallName} உங்கள் முன்பதிவு ${b.bookingRef || ""}-க்கு ${formatInr(p.amount)} திருப்பி அளித்துள்ளது${by}. எண் ${p.receiptNo}, ${d}.`
+      : `வணக்கம் ${b.customerName}, ${hallName}-இல் உங்கள் முன்பதிவு ${b.bookingRef || ""}-க்கு ${formatInr(p.amount)} பெறப்பட்டது${by}. ரசீது எண் ${p.receiptNo}, ${d}. நன்றி!`;
+  }
+  return p.kind === "Refund"
+    ? `Hello ${b.customerName}, ${hallName} has refunded ${formatInr(p.amount)}${by} for booking ${b.bookingRef || ""}. Refund no. ${p.receiptNo}, ${d}.`
+    : `Hello ${b.customerName}, we received ${formatInr(p.amount)}${by} for your booking ${b.bookingRef || ""} at ${hallName}. Receipt no. ${p.receiptNo}, ${d}. Thank you!`;
+}
+
+/** A5 receipt page for one payment or refund, with the hall's details and terms (same layout as the website). */
+export function receiptHtml(p: PaymentLine, b: Booking, hall?: Mahal | null): string {
+  const refund = p.kind === "Refund";
+  const address = hall
+    ? [hall.addressLine1, hall.addressLine2, hall.landmark, [hall.districtName, hall.stateName].filter(Boolean).join(", "), hall.pincode].filter(Boolean).map(esc).join(", ")
+    : "";
+  const paid = b.paid ?? (b.advance || 0) + (b.rcdAmount || 0);
+  return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(p.receiptNo)}</title>
+<style>
+  @page { size: A5; margin: 12mm; }
+  body { font-family: Inter, "Noto Sans Tamil", system-ui, sans-serif; color: #0f172a; font-size: 13px; }
+  h1 { font-size: 19px; margin: 0; } .muted { color: #64748b; } .right { text-align: right; }
+  .top { border-bottom: 3px solid ${refund ? "#b91c1c" : "#7f1d1d"}; padding-bottom: 10px; display: flex; justify-content: space-between; gap: 16px; }
+  .amount { margin: 18px 0; padding: 14px; border-radius: 10px; background: ${refund ? "#fef2f2" : "#f0fdf4"}; font-size: 22px; font-weight: 800; text-align: center; }
+  table { width: 100%; border-collapse: collapse; } td { padding: 6px 4px; border-bottom: 1px solid #e2e8f0; }
+  .terms { margin-top: 16px; font-size: 10.5px; color: #475569; line-height: 1.45; }
+  .foot { margin-top: 20px; font-size: 10px; color: #64748b; }
+</style></head><body>
+<div class="top"><div><h1>${esc(hall?.mahalName || b.mahalName || "")}</h1><div class="muted">${address}</div>${hall?.contactNumber ? `<div>Phone: ${esc(hall.contactNumber)}</div>` : ""}</div>
+<div class="right"><div style="font-size:16px;font-weight:700">${refund ? "REFUND RECEIPT" : "RECEIPT"}</div><div>No. <b>${esc(p.receiptNo)}</b></div><div>${day(p.date)}</div></div></div>
+<div class="amount">${refund ? "Refunded" : "Received"} ${esc(formatInr(p.amount))}</div>
+<table>
+<tr><td class="muted">${refund ? "Paid to" : "Received from"}</td><td class="right"><b>${esc(b.customerName)}</b> · ${esc(b.primary_phone || "")}</td></tr>
+<tr><td class="muted">Booking</td><td class="right">${esc(b.bookingRef || "")} · ${esc(b.eventType || "Event")} · ${esc(fmtRange(b.fromDate, b.toDate))}</td></tr>
+<tr><td class="muted">Method</td><td class="right">${esc(p.payMethod || "—")}${p.online ? " (online)" : ""}</td></tr>
+${p.note ? `<tr><td class="muted">Note</td><td class="right">${esc(p.note)}</td></tr>` : ""}
+${refund ? "" : `<tr><td class="muted">Total paid so far</td><td class="right">${esc(formatInr(paid))}</td></tr>
+<tr><td class="muted">Balance due</td><td class="right"><b>${esc(formatInr(b.balance))}</b></td></tr>`}
+</table>
+${hall?.terms ? `<div class="terms"><b>Terms:</b> ${esc(hall.terms).replace(/\n/g, "<br>")}</div>` : ""}
+<div class="foot">Computer-generated receipt. Made with My Success · mysuccess.azurewebsites.net</div>
+</body></html>`;
+}
+
+/** Makes the receipt PDF on the phone and opens the share sheet. */
+export async function shareReceiptPdf(p: PaymentLine, b: Booking, hall?: Mahal | null): Promise<void> {
+  const { uri } = await Print.printToFileAsync({ html: receiptHtml(p, b, hall), width: 420, height: 595 });
+  if (await Sharing.isAvailableAsync()) {
+    await Sharing.shareAsync(uri, { mimeType: "application/pdf", dialogTitle: p.receiptNo, UTI: "com.adobe.pdf" });
   } else {
     await Print.printAsync({ uri });
   }
