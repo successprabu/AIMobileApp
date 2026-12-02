@@ -12,6 +12,7 @@ import { getProjects, type ConProject, type ConProjects } from "../../api/constr
 import { formatInr } from "../../utils/formatCurrency";
 import { FadeIn } from "../../components/mahal/MahalUi";
 import { CON, Card, Empty, OfflineNote, Pill, reportColor, SectionTitle, Stat, SyncStrip, styles } from "../../components/construction/ConUi";
+import { greeting, lineOfTheDay } from "../../components/construction/Cheer";
 
 /** Construction home: today across all sites (admin) or the sites I work on (site staff). */
 export default function ConstructionHomeScreen() {
@@ -53,10 +54,15 @@ export default function ConstructionHomeScreen() {
     <View style={{ flex: 1, backgroundColor: c.background }}>
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 96 }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); void load(); }} />}>
-        <Text style={{ color: c.text, fontSize: 22, fontWeight: "900" }}>{tx("Hello, {{name}}", { name: String(user?.name ?? "") })}</Text>
-        <Text style={{ color: c.textMuted, marginBottom: 12 }}>
+        <Text style={{ color: c.text, fontSize: 22, fontWeight: "900" }}>
+          {greeting().emoji} {tx(greeting().text)}, {String(user?.name ?? "")}!
+        </Text>
+        <Text style={{ color: c.textMuted }}>
           {new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" })}
         </Text>
+        <View style={{ backgroundColor: `${CON.accent}14`, borderRadius: 12, padding: 10, marginTop: 8, marginBottom: 12 }}>
+          <Text style={{ color: c.text }}>{tx(lineOfTheDay())}</Text>
+        </View>
 
         <SyncStrip onSent={load} />
         <OfflineNote show={fromPhone} />
@@ -78,10 +84,10 @@ export default function ConstructionHomeScreen() {
               </View>
             )}
 
-            <SectionTitle icon="crane" text={tx(isAdmin ? "Projects" : "My sites")} />
+            <SectionTitle icon="crane" text={`🏗️ ${tx(isAdmin ? "Projects" : "My sites")}`} />
             {data.projects.length === 0 ? (
               <Card>
-                <Empty icon="home-city-outline" title={tx(isAdmin ? "No projects yet" : "You are not on any site yet")}
+                <Empty icon="home-city-outline" title={`🚧 ${tx(isAdmin ? "No projects yet" : "You are not on any site yet")}`}
                   text={tx(isAdmin ? "Add your first project, then add workers and site staff." : "Ask your admin to add you to a project.")} />
               </Card>
             ) : (

@@ -51,6 +51,8 @@ export default function ConProjectScreen({ navigation, route }: MainStackProps<"
     tasks: () => navigation.navigate("ConTasks", { projectId, kind: "Task" }),
     issues: () => navigation.navigate("ConTasks", { projectId, kind: "Issue" }),
     reports: () => navigation.navigate("ConReports", { projectId }),
+    photos: () => navigation.navigate("ConPhotos", { projectId }),
+    wages: () => navigation.navigate("ConLabour", { projectId }),
   };
 
   return (
@@ -81,7 +83,7 @@ export default function ConProjectScreen({ navigation, route }: MainStackProps<"
               )}
             </Card>
 
-            <SectionTitle icon="calendar-today" text={tx("Today")} />
+            <SectionTitle icon="calendar-today" text={`📅 ${tx("Today")}`} />
             <View style={[styles.grid, { marginBottom: 14 }]}>
               <Stat icon="account-check-outline" value={d.today.present + d.today.halfDay} label={tx("Workers present")} onPress={go.attendance} />
               {d.isAdmin && <Stat icon="cash" value={formatInr(d.today.labour)} label={tx("Labour today")} color={CON.green} />}
@@ -89,14 +91,16 @@ export default function ConProjectScreen({ navigation, route }: MainStackProps<"
                 color={reportColor(d.today.report)} onPress={go.report} />
             </View>
 
-            <SectionTitle icon="gesture-tap" text={tx("Record")} />
+            <SectionTitle icon="gesture-tap" text={`👇 ${tx("Record")}`} />
             <View style={[styles.grid, { marginBottom: 14, justifyContent: "space-between" }]}>
-              <ActionTile icon="account-multiple-check-outline" label={tx("Attendance")} hint={tx("Workers and hours")} color={CON.accent} onPress={go.attendance} />
-              <ActionTile icon="notebook-edit-outline" label={tx("Daily report")} hint={tx("Work done, delays")} color={CON.sky} onPress={go.report} />
-              <ActionTile icon="dump-truck" label={tx("Materials")} hint={tx("Received and used")} color={CON.steel} onPress={go.materials} />
-              <ActionTile icon="clipboard-check-outline" label={tx("Tasks")} hint={tx("{{n}} open", { n: d.openTasks })} color={CON.green} onPress={go.tasks} />
-              <ActionTile icon="alert-octagon-outline" label={tx("Issues")} hint={tx("{{n}} open", { n: d.openIssues })} color={d.delays ? CON.red : CON.amber} onPress={go.issues} />
-              <ActionTile icon="file-document-multiple-outline" label={tx("Past reports")} hint={tx("Every day's diary")} color="#7c3aed" onPress={go.reports} />
+              <ActionTile icon="account-multiple-check-outline" label={`👷 ${tx("Attendance")}`} hint={tx("Workers and hours")} color={CON.accent} onPress={go.attendance} />
+              <ActionTile icon="notebook-edit-outline" label={`📒 ${tx("Daily report")}`} hint={tx("Work done, delays")} color={CON.sky} onPress={go.report} />
+              <ActionTile icon="camera-outline" label={`📸 ${tx("Site photos")}`} hint={tx("Progress pictures")} color="#db2777" onPress={go.photos} />
+              <ActionTile icon="dump-truck" label={`🚚 ${tx("Materials")}`} hint={tx("Received and used")} color={CON.steel} onPress={go.materials} />
+              <ActionTile icon="clipboard-check-outline" label={`✅ ${tx("Tasks")}`} hint={tx("{{n}} open", { n: d.openTasks })} color={CON.green} onPress={go.tasks} />
+              <ActionTile icon="alert-octagon-outline" label={`⚠️ ${tx("Issues")}`} hint={tx("{{n}} open", { n: d.openIssues })} color={d.delays ? CON.red : CON.amber} onPress={go.issues} />
+              <ActionTile icon="file-document-multiple-outline" label={`🗂️ ${tx("Past reports")}`} hint={tx("Every day's diary")} color="#7c3aed" onPress={go.reports} />
+              {d.isAdmin && <ActionTile icon="cash-multiple" label={`💰 ${tx("Wages")}`} hint={tx("Week and month")} color={CON.green} onPress={go.wages} />}
             </View>
 
             {d.isAdmin && (
