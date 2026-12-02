@@ -9,6 +9,7 @@ import { pendingAttendance, pendingWorkers, saveCon } from "../../construction/c
 import { formatInr } from "../../utils/formatCurrency";
 import Sheet from "../../components/ui/Sheet";
 import { CON, Card, DayBar, Empty, OfflineNote, SyncStrip, styles } from "../../components/construction/ConUi";
+import { useCheer } from "../../components/construction/Cheer";
 
 type Row = {
   key: string;
@@ -45,6 +46,7 @@ export default function ConAttendanceScreen({ navigation, route }: MainStackProp
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
   const [adding, setAdding] = useState<{ name: string; trade: string; wage: string } | null>(null);
+  const { cheer, cheerNode } = useCheer();
 
   useLayoutEffect(() => navigation.setOptions({ title: tx("Attendance") }), [navigation, tx]);
 
@@ -89,6 +91,28 @@ export default function ConAttendanceScreen({ navigation, route }: MainStackProp
     setRows((rs) => rs.map((r) => (r.key === key ? { ...r, otHours: Math.max(0, Math.min(12, r.otHours + delta)) } : r)));
     setDirty(true);
   };
+  /** Marks everyone not marked yet the same as the day before (most of the team comes every day). */
+  const sameAsYesterday = async () => {
+    const prev = new Date(`${date}T00:00:00`);
+    prev.setDate(prev.getDate() - 1);
+    const r = await getAttendance(projectId, dayKey(prev));
+    if (!r.ok || !r.data) return setMessage(tx(r.message));
+    const before = new Map(r.data.items.filter((i) => i.status).map((i) => [String(i.workerId), i]));
+    if (before.size === 0) return setMessage(`🤷 ${tx("No attendance on the day before.")}`);
+    let n = 0;
+    setRows((rs) =>
+      rs.map((x) => {
+        const b = before.get(x.key);
+        if (x.status || !b?.status) return x;
+        n++;
+        return { ...x, status: b.status as AttStatus, otHours: Number(b.otHours ?? 0) };
+      })
+    );
+    setDirty(true);
+    setTimeout(() => setMessage(`🔁 ${tx("Copied from the day before. Check and save.")}`), 0);
+    return n;
+  };
+
   const allPresent = () => {
     setRows((rs) => rs.map((r) => (r.status ? r : { ...r, status: "P" })));
     setDirty(true);
@@ -114,11 +138,12 @@ export default function ConAttendanceScreen({ navigation, route }: MainStackProp
     const label = `${tx("Attendance")} ${new Date(`${date}T00:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short" })} · ${totals.P + totals.H} ${tx("present")}`;
     const r = await saveCon("attendance", { projectId, workDate: date, entries }, label, projectId);
     setSaving(false);
-    setMessage(tx(r.message));
-    if (r.ok) {
-      setDirty(false);
-      if (!r.queued) void load();
-    }
+    if (!r.ok) return setMessage(tx(r.message));
+    setDirty(false);
+    const n = totals.P + totals.H;
+    cheer(n >= 10 ? "💪" : "👷", tx("Attendance done!"),
+      `${tx("{{n}} workers on site today", { n })}${r.queued ? ` · ⏳ ${tx("sends when there is network")}` : ""}`);
+    if (!r.queued) void load();
   };
 
   const addWorker = async () => {
@@ -150,9 +175,10 @@ export default function ConAttendanceScreen({ navigation, route }: MainStackProp
           <ActivityIndicator color={CON.accent} style={{ marginTop: 32 }} />
         ) : (
           <>
-            <View style={{ flexDirection: "row", gap: 8, alignItems: "center", marginBottom: 10 }}>
-              {rows.length > 8 && <Searchbar placeholder={tx("Search")} value={search} onChangeText={setSearch} style={{ flex: 1, height: 44 }} inputStyle={{ minHeight: 44 }} />}
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, alignItems: "center", marginBottom: 10 }}>
+              {rows.length > 8 && <Searchbar placeholder={tx("Search")} value={search} onChangeText={setSearch} style={{ width: "100%", height: 44 }} inputStyle={{ minHeight: 44 }} />}
               <Button mode="outlined" icon="check-all" onPress={allPresent} textColor={CON.green}>{tx("All present")}</Button>
+              <Button mode="outlined" icon="content-copy" onPress={() => void sameAsYesterday()} textColor={CON.sky} compact>{tx("Same as yesterday")}</Button>
             </View>
 
             <Card style={{ paddingVertical: 4 }}>
@@ -223,6 +249,7 @@ export default function ConAttendanceScreen({ navigation, route }: MainStackProp
         )}
       </Sheet>
       <Snackbar visible={!!message} onDismiss={() => setMessage("")} style={{ marginBottom: 110 }}>{message}</Snackbar>
+      {cheerNode}
     </View>
   );
 }

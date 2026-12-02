@@ -11,6 +11,8 @@ import { dayKey, getTasks, listConStaff, newRef, type ConStaff, type ConTask, ty
 import { pendingCon, saveCon } from "../../construction/conQueue";
 import Sheet from "../../components/ui/Sheet";
 import { CON, Card, Empty, OfflineNote, Pill, SyncStrip, styles } from "../../components/construction/ConUi";
+import ConPhotos from "../../components/construction/ConPhotos";
+import { useCheer } from "../../components/construction/Cheer";
 
 type Form = {
   id: number;
@@ -52,6 +54,7 @@ export default function ConTasksScreen({ navigation, route }: MainStackProps<"Co
   const [picking, setPicking] = useState(false);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
+  const { cheer, cheerNode } = useCheer();
 
   useLayoutEffect(() => navigation.setOptions({ title: tx(kind === "Issue" ? "Issues" : "Tasks") }), [navigation, kind, tx]);
 
@@ -88,11 +91,13 @@ export default function ConTasksScreen({ navigation, route }: MainStackProps<"Co
     const label = `${tx(f.kind)}: ${f.title.trim()}${f.status === "Done" ? ` · ${tx("Done")}` : ""}`;
     const r = await saveCon("task", { ...f, projectId }, label, projectId);
     setSaving(false);
-    setMessage(tx(r.message));
-    if (r.ok) {
-      setForm(null);
-      void load();
-    }
+    if (!r.ok) return setMessage(tx(r.message));
+    setForm(null);
+    if (f.status === "Done") cheer("✅", tx(f.kind === "Issue" ? "Problem solved!" : "Task done!"), tx("One less thing to worry about 😌"), CON.green);
+    else if (!f.id && f.kind === "Issue") cheer("🛠️", tx("Issue noted"), tx("Your admin can see it now."), CON.red);
+    else if (!f.id) cheer("📝", tx("Task added"), f.dueDate ? `📅 ${tx("Due")} ${new Date(`${f.dueDate}T00:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}` : undefined);
+    else setMessage(`💾 ${tx("Saved")}`);
+    void load();
   };
 
   const onPick = (e: DateTimePickerEvent, v?: Date) => {
@@ -159,8 +164,9 @@ export default function ConTasksScreen({ navigation, route }: MainStackProps<"Co
                     onPress={() => {
                       setForm(null);
                       void saveCon("task", { ...t, projectId, status: "Done" }, `${tx(t.kind)}: ${t.title} · ${tx("Done")}`, projectId).then((r) => {
-                        setMessage(tx(r.message));
-                        if (r.ok) void load();
+                        if (!r.ok) return setMessage(tx(r.message));
+                        cheer(t.kind === "Issue" ? "🎯" : "✅", tx(t.kind === "Issue" ? "Problem solved!" : "Task done!"), t.title, CON.green);
+                        void load();
                       });
                     }}>
                     {tx(t.kind === "Issue" ? "Mark resolved" : "Mark done")}
@@ -216,6 +222,8 @@ export default function ConTasksScreen({ navigation, route }: MainStackProps<"Co
 
             {form.id > 0 && (
               <>
+                <Text style={{ color: c.textMuted }}>📸 {tx("Photos")}</Text>
+                <ConPhotos projectId={projectId} date={dayKey()} entity="Task" entityId={form.id} title={form.kind === "Issue" ? "Issue photo" : "Task photo"} onMessage={setMessage} />
                 <Text style={{ color: c.textMuted }}>{tx("Status")}</Text>
                 <View style={styles.wrap}>
                   {STATUS.map((s) => <Chip key={s.id} selected={form.status === s.id} onPress={() => setForm({ ...form, status: s.id })}>{tx(s.label)}</Chip>)}
@@ -230,6 +238,7 @@ export default function ConTasksScreen({ navigation, route }: MainStackProps<"Co
         )}
       </Sheet>
       <Snackbar visible={!!message} onDismiss={() => setMessage("")}>{message}</Snackbar>
+      {cheerNode}
     </View>
   );
 }

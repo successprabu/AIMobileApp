@@ -59,6 +59,8 @@ export type MainStackParamList = {
   ConWorkers: undefined;
   ConStaff: undefined;
   ConReports: { projectId?: number; status?: string } | undefined;
+  ConPhotos: { projectId: number; date?: string };
+  ConLabour: { projectId?: number } | undefined;
 };
 
 export type MainStackProps<T extends keyof MainStackParamList> =

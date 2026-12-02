@@ -4,7 +4,11 @@
  * Saves that may happen offline go through conQueue (each carries a clientRef, so a resend never duplicates).
  */
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import axios from "axios";
+import { Platform } from "react-native";
 import { call, type ApiResult } from "./mahal";
+import { BASE_URL } from "./endpoints";
+import { getStoredUserJson } from "../storage/userStorage";
 
 const R = "Construction/";
 const CACHE = "con:cache:";
@@ -233,3 +237,96 @@ export const getTasks = (projectId: number, kind?: TaskKind, status?: string) =>
 export type SyncItemResult = { index: number; op: string; result: boolean; message: string; data?: unknown };
 export const syncConstruction = (ops: { op: string; data: unknown }[]) =>
   call<{ results: SyncItemResult[]; saved: number; failed: number }>("post", `${R}Sync`, { ops }, undefined, 60000);
+
+// ---------------------------------------------------------------- photos
+
+export type PhotoEntity = "Site" | "Report" | "Task" | "Material";
+export type ConPhoto = {
+  id: number;
+  clientRef: string;
+  entity: PhotoEntity;
+  entityId?: number | null;
+  photoDate: string;
+  caption?: string | null;
+  createdBy?: string | null;
+  createdDt?: string | null;
+};
+
+export const getPhotos = (projectId: number, opts: { date?: string; entity?: PhotoEntity; entityId?: number } = {}) =>
+  cachedGet<ConPhoto[]>("Photos", { projectId, ...opts });
+export const deletePhoto = (id: number) => call<{ id: number }>("post", `${R}DeletePhoto`, undefined, { id });
+
+/** An <Image> source for a saved photo (the request carries the sign-in). */
+export const photoSource = (id: number, token: string | undefined, thumb = true) => ({
+  uri: `${BASE_URL}${R}Photo/${id}${thumb ? "?size=thumb" : ""}`,
+  headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+});
+
+/** Uploads one photo already shrunk on the phone. ok=false with status undefined: no network (try later). */
+export async function uploadConPhoto(p: {
+  projectId: number;
+  clientRef: string;
+  entity: PhotoEntity;
+  entityId?: number;
+  date: string;
+  caption?: string;
+  full: string;
+  thumb?: string;
+}): Promise<ApiResult<{ id: number }>> {
+  const form = new FormData();
+  form.append("projectId", String(p.projectId));
+  form.append("clientRef", p.clientRef);
+  form.append("entity", p.entity);
+  if (p.entityId) form.append("entityId", String(p.entityId));
+  form.append("date", p.date);
+  if (p.caption) form.append("caption", p.caption);
+  const part = async (uri: string, name: string) =>
+    Platform.OS === "web" ? await (await fetch(uri)).blob() : ({ uri, name, type: "image/jpeg" } as unknown as Blob);
+  form.append("file", await part(p.full, "photo.jpg"), "photo.jpg");
+  if (p.thumb) form.append("thumb", await part(p.thumb, "thumb.jpg"), "thumb.jpg");
+  try {
+    const raw = await getStoredUserJson();
+    const token = raw ? (JSON.parse(raw) as { token?: string }).token : undefined;
+    const res = await axios.post(`${BASE_URL}${R}Photos/Upload`, form, {
+      timeout: 90000,
+      headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(Platform.OS === "web" ? {} : { "Content-Type": "multipart/form-data" }) },
+    });
+    const json = (res.data ?? {}) as { result?: boolean; message?: string; data?: { id: number } };
+    return { ok: json.result !== false, message: json.message ?? "", data: json.data };
+  } catch (err) {
+    const e = err as { response?: { status?: number; data?: { message?: string } } };
+    return {
+      ok: false,
+      status: e.response?.status,
+      message: e.response?.data?.message ?? (e.response ? "The photo could not be saved." : "Could not reach the server."),
+    };
+  }
+}
+
+// ---------------------------------------------------------------- labour / wage report (admin)
+
+export type LabourWorker = {
+  workerId: number;
+  name: string;
+  trade?: string | null;
+  workerType: string;
+  subcontractor?: string | null;
+  present: number;
+  halfDays: number;
+  absent: number;
+  days: number;
+  otHours: number;
+  wages: number;
+  sites: number;
+};
+export type LabourReport = {
+  from: string;
+  to: string;
+  projectId?: number | null;
+  workers: LabourWorker[];
+  groups: { group: string; workers: number; days: number; wages: number }[];
+  byDay: { date: string; workers: number; wages: number }[];
+  totals: { workers: number; days: number; otHours: number; wages: number };
+};
+export const getLabourReport = (from: string, to: string, projectId?: number) =>
+  call<LabourReport>("get", `${R}LabourReport`, undefined, { from, to, projectId });

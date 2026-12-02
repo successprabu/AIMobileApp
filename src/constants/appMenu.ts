@@ -52,6 +52,7 @@ export const APP_MENU: { key: string; titleKey: string; accent: string; items: M
     items: [
       { screen: "ConWorkers", titleKey: "Workers", roles: ["CU", "CS"] },
       { screen: "ConReports", titleKey: "Daily reports", roles: ["CU", "CS"] },
+      { screen: "ConLabour", titleKey: "Wages", roles: ["CU"] },
       { screen: "ConStaff", titleKey: "Site staff", roles: ["CU"] },
       { screen: "ConProjectForm", titleKey: "New project", roles: ["CU"] },
     ],

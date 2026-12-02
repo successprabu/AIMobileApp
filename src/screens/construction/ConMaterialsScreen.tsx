@@ -14,6 +14,7 @@ import { formatInr } from "../../utils/formatCurrency";
 import Sheet from "../../components/ui/Sheet";
 import { CON, Card, Empty, OfflineNote, Pill, SyncStrip, styles } from "../../components/construction/ConUi";
 import { fmtQty } from "./ConProjectScreen";
+import { useCheer } from "../../components/construction/Cheer";
 
 const KINDS: { id: TxnKind; label: string; color: string; icon: string }[] = [
   { id: "Received", label: "Received", color: CON.green, icon: "truck-delivery-outline" },
@@ -48,6 +49,7 @@ export default function ConMaterialsScreen({ navigation, route }: MainStackProps
   const [form, setForm] = useState<Form | null>(null);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
+  const { cheer, cheerNode } = useCheer();
 
   useLayoutEffect(() => navigation.setOptions({ title: tx("Materials") }), [navigation, tx]);
 
@@ -93,11 +95,11 @@ export default function ConMaterialsScreen({ navigation, route }: MainStackProps
       supplier: form.supplier || undefined, reference: form.reference || undefined, note: form.note || undefined,
     }, label, projectId);
     setSaving(false);
-    setMessage(tx(r.message));
-    if (r.ok) {
-      setForm(null);
-      void load();
-    }
+    if (!r.ok) return setMessage(tx(r.message));
+    setForm(null);
+    const icon = form.kind === "Received" ? "🚚" : form.kind === "Used" ? "🧱" : form.kind === "Wasted" ? "🗑️" : "↩️";
+    cheer(icon, `${tx(form.kind)}: ${fmtQty(qty)} ${material.unit}`, `${material.name}${r.queued ? ` · ⏳ ${tx("sends when there is network")}` : ""}`, CON.steel);
+    void load();
   };
 
   const reverse = (t: MaterialTxn) =>
@@ -254,6 +256,7 @@ export default function ConMaterialsScreen({ navigation, route }: MainStackProps
         )}
       </Sheet>
       <Snackbar visible={!!message} onDismiss={() => setMessage("")}>{message}</Snackbar>
+      {cheerNode}
     </View>
   );
 }

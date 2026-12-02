@@ -59,6 +59,7 @@ export const SCREEN_EMOJI: Partial<Record<keyof MainStackParamList, { emoji: str
   ConWorkers: { emoji: "👷", tint: "#ffedd5" },
   ConReports: { emoji: "📒", tint: "#e0f2fe" },
   ConStaff: { emoji: "🦺", tint: "#fef3c7" },
+  ConLabour: { emoji: "💰", tint: "#dcfce7" },
   ConProjectForm: { emoji: "🏗️", tint: "#ffedd5" },
   ClientList: { emoji: "👥", tint: "#ede9fe" },
   RegisterClient: { emoji: "➕", tint: "#dcfce7" },

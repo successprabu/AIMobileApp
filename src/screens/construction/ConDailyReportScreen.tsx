@@ -12,6 +12,10 @@ import { pendingCon, saveCon } from "../../construction/conQueue";
 import { formatInr } from "../../utils/formatCurrency";
 import { CON, Card, DayBar, OfflineNote, Pill, reportColor, SectionTitle, SyncStrip, styles } from "../../components/construction/ConUi";
 import { fmtQty } from "./ConProjectScreen";
+import ConPhotos from "../../components/construction/ConPhotos";
+import { useCheer } from "../../components/construction/Cheer";
+import { sharePdfFromHtml } from "../../export/reportExport";
+import { Share } from "react-native";
 
 type Fields = { weather: string; workDone: string; plannedTomorrow: string; delays: string; notes: string; progressPct: number | null };
 const EMPTY: Fields = { weather: "", workDone: "", plannedTomorrow: "", delays: "", notes: "", progressPct: null };
@@ -35,6 +39,7 @@ export default function ConDailyReportScreen({ navigation, route }: MainStackPro
   const [saving, setSaving] = useState<"" | "draft" | "submit" | "approve" | "back">("");
   const [message, setMessage] = useState("");
   const voiceBase = useRef("");
+  const { cheer, cheerNode } = useCheer();
 
   useLayoutEffect(() => navigation.setOptions({ title: tx("Daily report") }), [navigation, tx]);
 
@@ -102,11 +107,45 @@ export default function ConDailyReportScreen({ navigation, route }: MainStackPro
     const label = `${tx("Daily report")} ${new Date(`${date}T00:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}${submit ? ` · ${tx("send")}` : ""}`;
     const r = await saveCon("report", { projectId, reportDate: date, ...f, submit }, label, projectId);
     setSaving("");
-    setMessage(tx(r.message));
-    if (r.ok) {
-      setDirty(false);
-      if (r.queued) setWaiting(true);
-      else void load();
+    if (!r.ok) return setMessage(tx(r.message));
+    setDirty(false);
+    if (submit) cheer("📒", tx("Report sent! Great work today 🙌"), r.queued ? `⏳ ${tx("sends when there is network")}` : tx("Your admin can see it now."));
+    else setMessage(`💾 ${tx(r.queued ? "Saved on this phone." : "Draft saved.")}`);
+    if (r.queued) setWaiting(true);
+    else void load();
+  };
+
+  /** The report as plain text, for WhatsApp. */
+  const asText = () => {
+    if (!day) return "";
+    const d = day.day;
+    const when = new Date(`${date}T00:00:00`).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+    return [
+      `🏗️ *${day.project.name}* · ${when}`,
+      f.weather ? `🌦️ ${f.weather}` : "",
+      `👷 Workers: ${d.present + d.halfDay}${d.byTrade.length ? ` (${d.byTrade.map((b) => `${b.trade} ${b.count}`).join(", ")})` : ""}`,
+      f.workDone ? `\n✅ *Work done*\n${f.workDone}` : "",
+      d.materials.length ? `\n🚚 *Materials*\n${d.materials.map((m) => `• ${m.kind}: ${m.name} ${fmtQty(m.quantity)} ${m.unit}`).join("\n")}` : "",
+      f.delays ? `\n⚠️ *Delays / problems*\n${f.delays}` : "",
+      f.plannedTomorrow ? `\n📅 *Tomorrow*\n${f.plannedTomorrow}` : "",
+      f.notes ? `\n📝 ${f.notes}` : "",
+      f.progressPct != null ? `\n📈 Progress: ${f.progressPct}%` : "",
+    ].filter(Boolean).join("\n");
+  };
+
+  const shareText = () => void Share.share({ message: asText() });
+
+  const sharePdf = async () => {
+    if (!day) return;
+    const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    const body = esc(asText()).replace(/\*(.+?)\*/g, "<b>$1</b>").replace(/\n/g, "<br>");
+    const html = `<html><head><meta charset="utf-8"><style>body{font-family:sans-serif;padding:28px;color:#1b2340;font-size:14px;line-height:1.6}
+      h1{color:#c2410c;font-size:20px;margin:0 0 8px}.foot{color:#64748b;font-size:11px;margin-top:24px}</style></head>
+      <body><h1>Daily site report</h1>${body}<div class="foot">Status: ${esc(day.report?.status ?? "Draft")} · Made with MySuccess Construction</div></body></html>`;
+    try {
+      await sharePdfFromHtml(html, "Daily site report");
+    } catch {
+      setMessage(tx("The PDF could not be made."));
     }
   };
 
@@ -116,7 +155,10 @@ export default function ConDailyReportScreen({ navigation, route }: MainStackPro
     const r = await approveDailyReport(day.report.id, approve);
     setSaving("");
     setMessage(tx(r.message));
-    if (r.ok) void load();
+    if (r.ok) {
+      if (approve) cheer("🏆", tx("Report approved"), tx("Thanks for keeping the site on track!"), CON.green);
+      void load();
+    }
   };
 
   const status = day?.report?.status;
@@ -186,6 +228,11 @@ export default function ConDailyReportScreen({ navigation, route }: MainStackPro
               </View>
             </Card>
 
+            <Card>
+              <SectionTitle icon="camera-outline" text={`📸 ${tx("Photos of the day")}`} color="#db2777" />
+              <ConPhotos key={date} projectId={projectId} date={date} entity="Report" title="Report photo" onMessage={setMessage} />
+            </Card>
+
             {locked ? (
               <Text style={{ color: CON.green, textAlign: "center", fontWeight: "700" }}>{tx("Approved by the admin. Ask them to change it.")}</Text>
             ) : (
@@ -201,6 +248,11 @@ export default function ConDailyReportScreen({ navigation, route }: MainStackPro
                 </Button>
               </View>
             )}
+
+            <View style={{ flexDirection: "row", gap: 10, marginTop: 12 }}>
+              <Button mode="outlined" icon="whatsapp" onPress={shareText} style={{ flex: 1, borderRadius: 12 }}>{tx("Share text")}</Button>
+              <Button mode="outlined" icon="file-pdf-box" onPress={() => void sharePdf()} style={{ flex: 1, borderRadius: 12 }}>{tx("Share PDF")}</Button>
+            </View>
 
             {isAdmin && day.canApprove && !dirty && (
               <Card style={{ marginTop: 14 }}>
@@ -219,6 +271,7 @@ export default function ConDailyReportScreen({ navigation, route }: MainStackPro
         )}
       </ScrollView>
       <Snackbar visible={!!message} onDismiss={() => setMessage("")}>{message}</Snackbar>
+      {cheerNode}
     </View>
   );
 }
