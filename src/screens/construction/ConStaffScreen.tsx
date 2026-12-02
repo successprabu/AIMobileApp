@@ -77,8 +77,9 @@ export default function ConStaffScreen() {
     const name = form.name.trim();
     const isNew = !form.id;
     setForm(null);
+    const sites = (r.data as { sites?: number } | undefined)?.sites ?? form.projectIds.length;
     cheer(isNew ? "🦺" : "✅", isNew ? tx("Welcome to the team, {{name}}!", { name }) : tx("Saved"),
-      isNew ? tx("Share the mobile number and password with them.") : undefined);
+      `🏗️ ${tx("Sites")}: ${sites}${isNew ? ` · ${tx("Share the mobile number and password with them.")}` : ""}`);
     void load();
   };
 

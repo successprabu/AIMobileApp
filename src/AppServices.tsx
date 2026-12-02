@@ -14,6 +14,7 @@ import { useAuth } from "./context/AuthContext";
 import { registerMySuccessPush } from "./push/mysuccessPush";
 import { openSchoolScreen } from "./school/schoolMenu";
 import { navigationRef } from "./navigation/navRef";
+import { useAppTheme } from "./hooks/useAppTheme";
 
 const RELEASES = "https://api.github.com/repos/successprabu/AIMobileApp/releases/latest";
 const DOWNLOAD = "https://mysuccess.azurewebsites.net/download-app";
@@ -49,10 +50,16 @@ async function checkForUpdate() {
 }
 
 export default function AppServices() {
-  const { school, setActiveApp } = useSchoolAuth();
+  const { school, setActiveApp, activeApp } = useSchoolAuth();
   const registeredFor = useRef<string | null>(null);
   const { user } = useAuth();
   const msRegistered = useRef<string | null>(null);
+
+  // Product colours inside the app: Mahal maroon, Construction orange, DigiMoi the brand pink.
+  const { setAccent } = useAppTheme();
+  const type = user?.userType ?? "";
+  const accent = activeApp === "school" ? null : type === "MU" || type === "MS" ? "mahal" : type === "CU" || type === "CS" ? "construction" : null;
+  useEffect(() => setAccent(accent), [accent, setAccent]);
 
   // DigiMoi / Mahal: register once per signed-in account.
   useEffect(() => {
@@ -84,7 +91,9 @@ export default function AppServices() {
   // Tapping a school notification opens the School part of the app.
   useEffect(() => {
     const open = (r: Notifications.NotificationResponse | null) => {
-      const data = r?.notification.request.content.data as { schoolId?: string; app?: string; screen?: string } | undefined;
+      const data = r?.notification.request.content.data as
+        | { schoolId?: string; app?: string; screen?: string; projectId?: string; date?: string; kind?: string }
+        | undefined;
       if (data?.schoolId && school) {
         void setActiveApp("school");
         // Open the matching school screen once the School part has mounted.
@@ -107,10 +116,17 @@ export default function AppServices() {
       else if (data?.app === "mysuccess" && user) {
         // DigiMoi guest entry or Mahal booking request: open that list.
         void setActiveApp("mysuccess");
-        const screen = data.screen === "guest-entries" ? "GuestEntries" : data.screen === "mahal-bookings" ? "MahalBookings" : null;
+        // Construction: the daily report or the task / issue list of that project.
+        const projectId = Number(data.projectId) || 0;
+        const con: [string, object] | null =
+          data.screen === "con-report" && projectId ? ["ConDailyReport", { projectId, date: data.date }]
+          : data.screen === "con-tasks" && projectId ? ["ConTasks", { projectId, kind: data.kind === "Issue" ? "Issue" : "Task" }]
+          : null;
+        const screen = data.screen === "guest-entries" ? "GuestEntries" : data.screen === "mahal-bookings" ? "MahalBookings" : con?.[0] ?? null;
         if (screen) {
           setTimeout(() => {
-            if (navigationRef.isReady()) (navigationRef as unknown as { navigate: (n: string, p?: object) => void }).navigate("Home", { screen });
+            if (navigationRef.isReady())
+              (navigationRef as unknown as { navigate: (n: string, p?: object) => void }).navigate("Home", { screen, params: con?.[1] });
           }, 700);
         }
       }

@@ -1,10 +1,17 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
-import { ActivityIndicator, RefreshControl, ScrollView, View } from "react-native";
-import { Button, Chip, Snackbar, Text } from "react-native-paper";
+import { ActivityIndicator, Alert, RefreshControl, ScrollView, View } from "react-native";
+import { Button, Chip, Snackbar, Text, TextInput } from "react-native-paper";
 import type { MainStackProps } from "../../navigation/types";
 import { useAppTheme } from "../../hooks/useAppTheme";
 import { useTx } from "../../i18n/site";
-import { dayKey, getLabourReport, getProjects, type ConProject, type LabourReport } from "../../api/construction";
+import {
+  dayKey, deletePayment, getLabourReport, getPayments, getProjects, newRef,
+  type ConPayment, type ConProject, type LabourReport, type LabourWorker,
+} from "../../api/construction";
+import { saveCon } from "../../construction/conQueue";
+import Sheet from "../../components/ui/Sheet";
+import { Notice } from "../../components/ui/AuthUi";
+import { useCheer } from "../../components/construction/Cheer";
 import { formatInr } from "../../utils/formatCurrency";
 import { sharePdfFromHtml } from "../../export/reportExport";
 import { CON, Card, Empty, SectionTitle, Stat, styles } from "../../components/construction/ConUi";
@@ -49,8 +56,53 @@ export default function ConLabourScreen({ navigation, route }: MainStackProps<"C
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [message, setMessage] = useState("");
+  const { cheer, cheerNode } = useCheer();
+  /** Paying one worker: wages or an advance, with their recent payments. */
+  const [pay, setPay] = useState<{ w: LabourWorker; kind: "Wage" | "Advance"; amount: string; method: string; note: string } | null>(null);
+  const [history, setHistory] = useState<ConPayment[] | null>(null);
+  const [payError, setPayError] = useState("");
+  const [paying, setPaying] = useState(false);
 
   useLayoutEffect(() => navigation.setOptions({ title: `💰 ${tx("Wages")}` }), [navigation, tx]);
+
+  const openPay = (w: LabourWorker) => {
+    setPayError("");
+    setHistory(null);
+    setPay({ w, kind: "Wage", amount: w.balance > 0 ? String(Math.round(w.balance)) : "", method: "Cash", note: "" });
+    void getPayments({ workerId: w.workerId }).then((r) => setHistory(r.ok ? r.data?.items.slice(0, 6) ?? [] : []));
+  };
+
+  const savePay = async () => {
+    if (!pay) return;
+    const amount = Number(pay.amount);
+    if (!(amount > 0)) return setPayError(tx("Enter the amount."));
+    setPaying(true);
+    const r = await saveCon("payment", {
+      clientRef: newRef(), workerId: pay.w.workerId, projectId, payDate: dayKey(), kind: pay.kind, amount, method: pay.method, note: pay.note || undefined,
+    }, `${pay.kind === "Advance" ? "💸" : "💰"} ${pay.w.name}: ${formatInr(amount)}`);
+    setPaying(false);
+    if (!r.ok) return setPayError(tx(r.message));
+    setPay(null);
+    cheer(pay.kind === "Advance" ? "💸" : "💰", `${formatInr(amount)} · ${pay.w.name}`,
+      r.queued ? `⏳ ${tx("sends when there is network")}` : tx(pay.kind === "Advance" ? "Advance noted" : "Payment noted"), CON.green);
+    void load();
+  };
+
+  const removePay = (p: ConPayment) =>
+    Alert.alert(tx("Remove this payment?"), `${p.worker}: ${formatInr(p.amount)}`, [
+      { text: tx("Cancel"), style: "cancel" },
+      {
+        text: tx("Remove"), style: "destructive",
+        onPress: async () => {
+          const r = await deletePayment(p.id);
+          setPayError(r.ok ? "" : tx(r.message));
+          if (r.ok) {
+            setHistory((h) => (h ?? []).filter((x) => x.id !== p.id));
+            void load();
+          }
+        },
+      },
+    ]);
   useEffect(() => {
     void getProjects().then((r) => setProjects((r.data?.projects ?? []).filter((p) => p.isActive)));
   }, []);
@@ -77,7 +129,8 @@ export default function ConLabourScreen({ navigation, route }: MainStackProps<"C
     if (!data) return;
     const rows = data.workers
       .map((w) => `<tr><td>${esc(w.name)}<br><small>${esc(w.workerType === "Subcontractor" ? w.subcontractor ?? "Subcontractor" : w.trade ?? "")}</small></td>
-        <td>${w.present}</td><td>${w.halfDays}</td><td>${w.days}</td><td>${w.otHours}</td><td style="text-align:right">${esc(formatInr(w.wages))}</td></tr>`)
+        <td>${w.present}</td><td>${w.halfDays}</td><td>${w.days}</td><td>${w.otHours}</td><td style="text-align:right">${esc(formatInr(w.wages))}</td>
+        <td style="text-align:right">${esc(formatInr(w.paid))}</td><td style="text-align:right">${esc(formatInr(Math.max(0, w.balance)))}</td></tr>`)
       .join("");
     const groups = data.groups.map((g) => `<tr><td>${esc(g.group)}</td><td>${g.workers}</td><td>${g.days}</td><td style="text-align:right">${esc(formatInr(g.wages))}</td></tr>`).join("");
     const html = `<html><head><meta charset="utf-8"><style>
@@ -87,7 +140,7 @@ export default function ConLabourScreen({ navigation, route }: MainStackProps<"C
       <h1>Labour &amp; wages</h1><div class="sub">${esc(siteName)} · ${fmt(data.from)} – ${fmt(data.to)}</div>
       <div class="tot">Total wages: ${esc(formatInr(data.totals.wages))} · ${data.totals.workers} workers · ${data.totals.days} man-days · OT ${data.totals.otHours} h</div>
       <h3>By team</h3><table><tr><th>Team</th><th>Workers</th><th>Man-days</th><th>Wages</th></tr>${groups}</table>
-      <h3>By worker</h3><table><tr><th>Worker</th><th>Present</th><th>Half</th><th>Days</th><th>OT h</th><th>Wages</th></tr>${rows}</table>
+      <h3>By worker</h3><table><tr><th>Worker</th><th>Present</th><th>Half</th><th>Days</th><th>OT h</th><th>Wages</th><th>Paid</th><th>To pay</th></tr>${rows}</table>
       <p><small>Made with MySuccess Construction · Half day counts as 0.5</small></p></body></html>`;
     try {
       await sharePdfFromHtml(html, "Labour and wages");
@@ -120,6 +173,8 @@ export default function ConLabourScreen({ navigation, route }: MainStackProps<"C
               <Stat icon="account-hard-hat" value={data.totals.workers} label={tx("Workers")} />
               <Stat icon="calendar-check" value={data.totals.days} label={tx("Man-days")} color={CON.sky} />
               <Stat icon="clock-plus-outline" value={`${data.totals.otHours}h`} label={tx("Overtime")} color={CON.amber} />
+              <Stat icon="hand-coin-outline" value={formatInr(data.totals.paid)} label={tx("Paid in these days")} color={CON.sky} />
+              <Stat icon="cash-clock" value={formatInr(Math.max(0, data.totals.balance))} label={tx("Still to pay (all time)")} color={data.totals.balance > 0 ? CON.red : CON.green} />
             </View>
 
             <Button mode="contained" icon="file-pdf-box" buttonColor={CON.accent} onPress={() => void share()} style={{ borderRadius: 12, marginBottom: 14 }}>
@@ -149,15 +204,62 @@ export default function ConLabourScreen({ navigation, route }: MainStackProps<"C
                       {w.days} {tx("days")}{w.halfDays ? ` (${w.halfDays} ${tx("half")})` : ""}{w.otHours ? ` · OT ${w.otHours}h` : ""}
                       {w.trade ? ` · ${tx(w.trade)}` : ""}
                     </Text>
+                    <Text style={{ color: w.balance > 0 ? CON.red : CON.green, fontSize: 12, fontWeight: "700" }}>
+                      {w.balance > 0 ? `${tx("To pay")} ${formatInr(w.balance)}` : w.balance < 0 ? `${tx("Paid ahead")} ${formatInr(-w.balance)}` : `✅ ${tx("All paid")}`}
+                    </Text>
                   </View>
-                  <Text style={{ color: c.text, fontWeight: "900" }}>{formatInr(w.wages)}</Text>
+                  <View style={{ alignItems: "flex-end" }}>
+                    <Text style={{ color: c.text, fontWeight: "900" }}>{formatInr(w.wages)}</Text>
+                    <Button compact mode="contained-tonal" icon="cash" onPress={() => openPay(w)}>{tx("Pay")}</Button>
+                  </View>
                 </View>
               ))}
             </Card>
           </>
         )}
       </ScrollView>
+      <Sheet visible={!!pay} title={pay ? `💰 ${pay.w.name}` : ""} onClose={() => !paying && setPay(null)}>
+        {pay && (
+          <View style={{ gap: 12 }}>
+            {!!payError && <Notice kind="error" text={payError} />}
+            <Text style={{ color: pay.w.balance > 0 ? CON.red : CON.green, fontWeight: "800" }}>
+              {pay.w.balance > 0 ? `${tx("To pay")} ${formatInr(pay.w.balance)}` : `✅ ${tx("All paid")}`}
+            </Text>
+            <View style={styles.wrap}>
+              <Chip icon="cash" selected={pay.kind === "Wage"} onPress={() => setPay({ ...pay, kind: "Wage" })}>{tx("Wages paid")}</Chip>
+              <Chip icon="cash-fast" selected={pay.kind === "Advance"} onPress={() => setPay({ ...pay, kind: "Advance" })}>{tx("Advance")}</Chip>
+            </View>
+            <TextInput mode="outlined" label={tx("Amount ₹")} keyboardType="numeric" value={pay.amount}
+              onChangeText={(v) => setPay({ ...pay, amount: v.replace(/[^0-9.]/g, "") })} />
+            <View style={styles.wrap}>
+              {["Cash", "UPI", "Bank"].map((m) => <Chip key={m} compact selected={pay.method === m} onPress={() => setPay({ ...pay, method: m })}>{tx(m)}</Chip>)}
+            </View>
+            <TextInput mode="outlined" label={tx("Note (optional)")} value={pay.note} maxLength={200} onChangeText={(v) => setPay({ ...pay, note: v })} />
+            <Button mode="contained" buttonColor={CON.green} onPress={() => void savePay()} loading={paying} disabled={paying} contentStyle={{ height: 48 }} style={{ borderRadius: 12 }}>
+              {tx("Save payment")}
+            </Button>
+            <Text style={{ color: c.textMuted, marginTop: 4 }}>🧾 {tx("Recent payments")}</Text>
+            {history === null ? (
+              <ActivityIndicator color={CON.accent} />
+            ) : history.length === 0 ? (
+              <Text style={{ color: c.textMuted }}>{tx("No payments yet.")}</Text>
+            ) : (
+              history.map((h) => (
+                <View key={h.id} style={[styles.row, { borderColor: c.border }]}>
+                  <Text style={{ fontSize: 18 }}>{h.kind === "Advance" ? "💸" : "💰"}</Text>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ color: c.text, fontWeight: "700" }}>{formatInr(h.amount)} · {tx(h.kind === "Advance" ? "Advance" : "Wages paid")}</Text>
+                    <Text style={{ color: c.textMuted, fontSize: 12 }}>{fmt(h.payDate)}{h.method ? ` · ${h.method}` : ""}{h.note ? ` · ${h.note}` : ""}</Text>
+                  </View>
+                  <Button compact textColor={CON.red} onPress={() => removePay(h)}>{tx("Remove")}</Button>
+                </View>
+              ))
+            )}
+          </View>
+        )}
+      </Sheet>
       <Snackbar visible={!!message} onDismiss={() => setMessage("")}>{message}</Snackbar>
+      {cheerNode}
     </View>
   );
 }

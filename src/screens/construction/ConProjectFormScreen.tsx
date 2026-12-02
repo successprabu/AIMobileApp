@@ -1,11 +1,12 @@
 import React, { useEffect, useLayoutEffect, useState } from "react";
-import { Platform, ScrollView, View } from "react-native";
+import { Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { Button, Chip, Snackbar, Switch, Text, TextInput } from "react-native-paper";
 import DateTimePicker, { type DateTimePickerEvent } from "@react-native-community/datetimepicker";
 import type { MainStackProps } from "../../navigation/types";
 import { useAppTheme } from "../../hooks/useAppTheme";
 import { useTx } from "../../i18n/site";
-import { dayKey, getProjects, newRef, saveProject } from "../../api/construction";
+import { dayKey, getProjects, listConStaff, newRef, saveProject, type ConStaff } from "../../api/construction";
 import { CON, Card, styles } from "../../components/construction/ConUi";
 
 type Form = {
@@ -42,6 +43,21 @@ export default function ConProjectFormScreen({ navigation, route }: MainStackPro
   const [picking, setPicking] = useState<"startDate" | "endDate" | null>(null);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
+  /** Site staff logins, and the ones on this project. */
+  const [staff, setStaff] = useState<ConStaff[]>([]);
+  const [team, setTeam] = useState<number[]>([]);
+  /** Only send the team once the staff list loaded (otherwise saving would empty it). */
+  const [staffLoaded, setStaffLoaded] = useState(false);
+  useEffect(() => {
+    void listConStaff().then((r) => {
+      if (!r.ok) return;
+      setStaffLoaded(true);
+      const list = (r.data ?? []).filter((s) => s.isActive);
+      setStaff(list);
+      if (projectId) setTeam(list.filter((s) => s.projectIds.includes(projectId)).map((s) => s.id));
+    });
+  }, [projectId]);
+  const toggle = (id: number) => setTeam((t) => (t.includes(id) ? t.filter((x) => x !== id) : [...t, id]));
 
   useLayoutEffect(() => navigation.setOptions({ title: tx(projectId ? "Edit project" : "New project") }), [navigation, projectId, tx]);
 
@@ -69,7 +85,7 @@ export default function ConProjectFormScreen({ navigation, route }: MainStackPro
   const save = async () => {
     if (form.name.trim().length < 2) return setMessage(tx("Enter the project name."));
     setSaving(true);
-    const r = await saveProject({ ...form, budget: form.budget ? Number(form.budget) : null });
+    const r = await saveProject({ ...form, budget: form.budget ? Number(form.budget) : null, staffIds: staffLoaded ? team : undefined });
     setSaving(false);
     setMessage(tx(r.message));
     if (r.ok) setTimeout(() => navigation.goBack(), 600);
@@ -115,6 +131,35 @@ export default function ConProjectFormScreen({ navigation, route }: MainStackPro
               </View>
             )}
           </View>
+        </Card>
+
+        <Card>
+          <Text style={{ color: c.text, fontWeight: "800", marginBottom: 8 }}>👷 {tx("Site team")} ({team.length})</Text>
+          {staff.length === 0 ? (
+            <View style={{ gap: 6 }}>
+              <Text style={{ color: c.textMuted }}>{tx("No site staff yet. Add supervisors and engineers, then tick them here.")}</Text>
+              <Button mode="text" icon="account-plus-outline" onPress={() => navigation.navigate("ConStaff")} style={{ alignSelf: "flex-start" }}>
+                {tx("Add site staff")}
+              </Button>
+            </View>
+          ) : (
+            <View style={{ borderWidth: 1, borderColor: c.border, borderRadius: 14, overflow: "hidden" }}>
+              {staff.map((s, i) => {
+                const on = team.includes(s.id);
+                return (
+                  <Pressable key={s.id} onPress={() => toggle(s.id)} accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={s.name}
+                    style={{ flexDirection: "row", alignItems: "center", gap: 12, padding: 12, minHeight: 52, backgroundColor: on ? `${CON.accent}14` : "transparent",
+                      borderTopWidth: i ? StyleSheet.hairlineWidth : 0, borderColor: c.border }}>
+                    <MaterialCommunityIcons name={on ? "checkbox-marked" : "checkbox-blank-outline"} size={26} color={on ? CON.accent : c.textMuted} />
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ color: c.text, fontWeight: on ? "800" : "500" }}>{s.name}</Text>
+                      <Text style={{ color: c.textMuted, fontSize: 12 }}>{tx(s.role)} · {s.phone}</Text>
+                    </View>
+                  </Pressable>
+                );
+              })}
+            </View>
+          )}
         </Card>
 
         <Button mode="contained" buttonColor={CON.accent} onPress={save} loading={saving} disabled={saving} style={{ borderRadius: 12 }} contentStyle={{ height: 50 }}>

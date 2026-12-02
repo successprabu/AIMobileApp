@@ -12,6 +12,8 @@ import { MD3DarkTheme, MD3LightTheme, type MD3Theme } from "react-native-paper";
 import {
   darkTheme,
   lightTheme,
+  withAccent,
+  type Accent,
   type AppTheme,
   type ThemeMode,
 } from "../theme/themes";
@@ -24,6 +26,8 @@ type ThemeContextValue = {
   paperTheme: MD3Theme;
   setMode: (mode: ThemeMode) => Promise<void>;
   toggleMode: () => Promise<void>;
+  /** The signed-in product's colours (null: brand pink). Set by ProductAccent from the user type. */
+  setAccent: (a: Accent | null) => void;
 };
 
 const ThemeContext = createContext<ThemeContextValue | undefined>(undefined);
@@ -58,6 +62,7 @@ function buildPaperTheme(app: AppTheme): MD3Theme {
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [mode, setModeState] = useState<ThemeMode>("light");
   const [hydrated, setHydrated] = useState(false);
+  const [accent, setAccent] = useState<Accent | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -76,7 +81,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  const theme = mode === "dark" ? darkTheme : lightTheme;
+  const theme = useMemo(() => withAccent(mode === "dark" ? darkTheme : lightTheme, accent), [mode, accent]);
 
   const setMode = useCallback(async (next: ThemeMode) => {
     setModeState(next);
@@ -95,6 +100,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       paperTheme: buildPaperTheme(theme),
       setMode,
       toggleMode,
+      setAccent,
     }),
     [mode, theme, setMode, toggleMode]
   );

@@ -118,8 +118,8 @@ export default function LoginScreen() {
   };
   const isSchool = tab === "school";
   const prod = product(tab);
-  /** DigiMoi and Mahal follow the app theme (pink by default); Construction is orange, School green. */
-  const tint = tab === "digimoi" || tab === "mahal" ? c.primary : prod.color;
+  /** DigiMoi follows the app theme (pink); Mahal is maroon, Construction orange, School green. */
+  const tint = tab === "digimoi" ? c.primary : prod.color;
   const productNames = (types: string[]) =>
     PRODUCTS.filter((p) => p.id !== "school" && p.userTypes.some((u) => types.includes(u) && u !== "SU")).map((p) => p.label);
 
@@ -335,7 +335,7 @@ export default function LoginScreen() {
               <View style={[styles.tabs, { backgroundColor: c.chipBg }]} accessibilityRole="tablist">
                 {PRODUCTS.map((o) => {
                   const on = tab === o.id;
-                  const color = o.id === "digimoi" || o.id === "mahal" ? c.primary : o.color;
+                  const color = o.id === "digimoi" ? c.primary : o.color;
                   return (
                     <Pressable
                       key={o.id}

@@ -57,6 +57,7 @@ export type ProjectDashboard = {
   openIssues: number;
   delays: number;
   stock: StockRow[];
+  team: { id: number; name: string; role: string; phone?: string | null }[];
   isAdmin: boolean;
 };
 
@@ -318,6 +319,10 @@ export type LabourWorker = {
   otHours: number;
   wages: number;
   sites: number;
+  /** Paid in the chosen days. */
+  paid: number;
+  /** All time: earned minus paid and advances (negative: paid ahead). */
+  balance: number;
 };
 export type LabourReport = {
   from: string;
@@ -326,7 +331,25 @@ export type LabourReport = {
   workers: LabourWorker[];
   groups: { group: string; workers: number; days: number; wages: number }[];
   byDay: { date: string; workers: number; wages: number }[];
-  totals: { workers: number; days: number; otHours: number; wages: number };
+  totals: { workers: number; days: number; otHours: number; wages: number; paid: number; balance: number };
 };
 export const getLabourReport = (from: string, to: string, projectId?: number) =>
   call<LabourReport>("get", `${R}LabourReport`, undefined, { from, to, projectId });
+
+// ---------------------------------------------------------------- payments to workers (admin)
+
+export type ConPayment = {
+  id: number;
+  clientRef: string;
+  workerId: number;
+  worker: string;
+  projectId?: number | null;
+  payDate: string;
+  kind: "Wage" | "Advance";
+  amount: number;
+  method?: string | null;
+  note?: string | null;
+};
+export const getPayments = (params: { workerId?: number; from?: string; to?: string }) =>
+  call<{ items: ConPayment[]; total: number }>("get", `${R}Payments`, undefined, params);
+export const deletePayment = (id: number) => call<{ id: number }>("post", `${R}DeletePayment`, undefined, { id });

@@ -14,7 +14,7 @@ import { getStoredUserJson } from "../storage/userStorage";
 const KEY = "conOfflineQueue";
 const BATCH = 100;
 
-export type ConOp = "worker" | "attendance" | "report" | "material" | "materialTxn" | "task" | "photo";
+export type ConOp = "worker" | "attendance" | "report" | "material" | "materialTxn" | "task" | "photo" | "payment";
 
 export type PendingCon = {
   id: string;
