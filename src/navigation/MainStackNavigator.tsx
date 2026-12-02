@@ -53,6 +53,8 @@ import ConStaffScreen from "../screens/construction/ConStaffScreen";
 import ConReportsScreen from "../screens/construction/ConReportsScreen";
 import ConPhotosScreen from "../screens/construction/ConPhotosScreen";
 import ConLabourScreen from "../screens/construction/ConLabourScreen";
+import ConTimelineScreen from "../screens/construction/ConTimelineScreen";
+import ConPeriodReportScreen from "../screens/construction/ConPeriodReportScreen";
 import AppHeader from "./AppHeader";
 import { useAppTheme } from "../hooks/useAppTheme";
 
@@ -130,6 +132,8 @@ export default function MainStackNavigator() {
       <Stack.Screen name="ConReports" component={ConReportsScreen} />
       <Stack.Screen name="ConPhotos" component={ConPhotosScreen} />
       <Stack.Screen name="ConLabour" component={ConLabourScreen} />
+      <Stack.Screen name="ConTimeline" component={ConTimelineScreen} />
+      <Stack.Screen name="ConPeriodReport" component={ConPeriodReportScreen} />
     </Stack.Navigator>
   );
 }

@@ -53,6 +53,8 @@ export default function ConProjectScreen({ navigation, route }: MainStackProps<"
     reports: () => navigation.navigate("ConReports", { projectId }),
     photos: () => navigation.navigate("ConPhotos", { projectId }),
     wages: () => navigation.navigate("ConLabour", { projectId }),
+    timeline: () => navigation.navigate("ConTimeline", { projectId }),
+    period: () => navigation.navigate("ConPeriodReport", { projectId }),
   };
 
   return (
@@ -100,7 +102,9 @@ export default function ConProjectScreen({ navigation, route }: MainStackProps<"
               <ActionTile icon="clipboard-check-outline" label={`✅ ${tx("Tasks")}`} hint={tx("{{n}} open", { n: d.openTasks })} color={CON.green} onPress={go.tasks} />
               <ActionTile icon="alert-octagon-outline" label={`⚠️ ${tx("Issues")}`} hint={tx("{{n}} open", { n: d.openIssues })} color={d.delays ? CON.red : CON.amber} onPress={go.issues} />
               <ActionTile icon="file-document-multiple-outline" label={`🗂️ ${tx("Past reports")}`} hint={tx("Every day's diary")} color="#7c3aed" onPress={go.reports} />
-              {d.isAdmin && <ActionTile icon="cash-multiple" label={`💰 ${tx("Wages")}`} hint={tx("Week and month")} color={CON.green} onPress={go.wages} />}
+              <ActionTile icon="timeline-clock-outline" label={`🕒 ${tx("Timeline")}`} hint={tx("Everything that happened")} color="#0891b2" onPress={go.timeline} />
+              <ActionTile icon="file-chart-outline" label={`📊 ${tx("Week / month")}`} hint={tx("Report to share")} color="#4f46e5" onPress={go.period} />
+              {d.isAdmin && <ActionTile icon="cash-multiple" label={`💰 ${tx("Wages")}`} hint={tx("Pay and balances")} color={CON.green} onPress={go.wages} />}
             </View>
 
             {d.isAdmin && (
