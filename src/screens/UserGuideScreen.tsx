@@ -14,7 +14,7 @@ if (Platform.OS === "android") UIManager.setLayoutAnimationEnabledExperimental?.
 /** The guides live on the website (same files the web guide uses), so they stay up to date without a new app. */
 export const SITE = "https://mysuccess.azurewebsites.net";
 
-type GuideId = "moitech" | "mahal" | "school";
+type GuideId = "moitech" | "mahal" | "school" | "construction";
 type Step = { title: string; text: string; img?: string; points?: string[] };
 type Guide = { id: GuideId; heading: string; summary: string; color: string; sections: { title: string; steps: Step[] }[] };
 
@@ -22,9 +22,11 @@ const PRODUCTS: { id: GuideId; label: string; icon: keyof typeof MaterialCommuni
   { id: "moitech", label: "DigiMoi", icon: "hand-heart-outline", color: "#6366f1" },
   { id: "mahal", label: "Mahal", icon: "office-building-outline", color: "#f59e0b" },
   { id: "school", label: "School ERP", icon: "school-outline", color: "#10b981" },
+  { id: "construction", label: "Construction", icon: "crane", color: "#ea580c" },
 ];
 
-export const guideForRole = (userType?: string): GuideId => (userType === "MU" ? "mahal" : "moitech");
+export const guideForRole = (userType?: string): GuideId =>
+  userType === "MU" ? "mahal" : userType === "CU" || userType === "CS" ? "construction" : "moitech";
 
 /** Screenshot that keeps its own shape (the pictures have different heights). */
 function Shot({ uri, onPress, label }: { uri: string; onPress: () => void; label: string }) {
@@ -211,8 +213,8 @@ export default function UserGuideScreen() {
 }
 
 const styles = StyleSheet.create({
-  tabs: { flexDirection: "row", gap: 8, paddingHorizontal: 12, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth },
-  tab: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 5, height: 36, borderRadius: 999, borderWidth: 1 },
+  tabs: { flexDirection: "row", flexWrap: "wrap", gap: 8, paddingHorizontal: 12, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth },
+  tab: { flexGrow: 1, flexBasis: "45%", flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 5, height: 36, borderRadius: 999, borderWidth: 1 },
   hero: { borderRadius: 20, padding: 18, marginBottom: 14 },
   heroTitle: { color: "#fff", fontSize: 21, fontWeight: "900" },
   heroText: { color: "rgba(255,255,255,0.9)", marginTop: 6, lineHeight: 20 },
