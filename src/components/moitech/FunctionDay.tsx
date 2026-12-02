@@ -89,7 +89,13 @@ export function SidePicker({ sides, value, onChange, error }: { sides: string[];
   );
 }
 
-const time = (d?: string) => (d ? new Date(d).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" }) : "");
+/** The server sends times in UTC without a zone mark; read them as UTC so they show in local time. */
+const time = (d?: string) => {
+  if (!d) return "";
+  const s = String(d);
+  const at = new Date(/[zZ]$|[+-]\d\d:?\d\d$/.test(s) ? s : `${s}Z`);
+  return at.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" });
+};
 
 /** "Already entered?" with the earlier entry; shown in place of the save button until the helper decides. */
 export function DuplicateCard({ dup, onCancel, onSaveAnyway }: { dup: DuplicateEntry; onCancel: () => void; onSaveAnyway: () => void }) {
