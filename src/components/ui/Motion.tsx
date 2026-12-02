@@ -56,7 +56,7 @@ export function useLoop(on: boolean, duration: number, { delay = 0, pingPong = t
   return v;
 }
 
-export type HeroArtKind = "success" | "moitech" | "mahal" | "reset";
+export type HeroArtKind = "success" | "moitech" | "mahal" | "reset" | "construction";
 
 const ART: Record<HeroArtKind, { center?: IconName; color: string; orbit: IconName[]; rising: IconName[] }> = {
   // Login: the brand medal with stars going round it and sparkles.
@@ -67,6 +67,8 @@ const ART: Record<HeroArtKind, { center?: IconName; color: string; orbit: IconNa
   // Forgot password: a lock with a key, a message and a shield going round it.
   reset: { center: "lock-reset", color: "#c2185b", orbit: ["key-variant", "message-processing-outline", "shield-check-outline", "cellphone-key"], rising: [] },
   mahal: { center: "office-building", color: "#f59e0b", orbit: ["calendar-check", "silverware-fork-knife", "party-popper", "flower-tulip"], rising: [] },
+  // Construction: a crane with site things going round it.
+  construction: { center: "crane", color: "#ea580c", orbit: ["account-hard-hat", "dump-truck", "clipboard-check-outline", "wall"], rising: [] },
 };
 
 /** A small sparkle that twinkles (grows and fades) on its own timing. */

@@ -1,0 +1,235 @@
+/**
+ * Construction (SiteFlow) API: ConstructionController on the MySuccess API.
+ * Reads are kept on the phone, so the last data still shows at a site with no network.
+ * Saves that may happen offline go through conQueue (each carries a clientRef, so a resend never duplicates).
+ */
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { call, type ApiResult } from "./mahal";
+
+const R = "Construction/";
+const CACHE = "con:cache:";
+
+export type ConProject = {
+  id: number;
+  clientRef?: string;
+  name: string;
+  code?: string | null;
+  clientName?: string | null;
+  address?: string | null;
+  city?: string | null;
+  startDate?: string | null;
+  endDate?: string | null;
+  budget?: number | null;
+  status: "Active" | "OnHold" | "Completed";
+  progressPct: number;
+  isActive: boolean;
+  workersToday: number;
+  labourToday: number;
+  openTasks: number;
+  openIssues: number;
+  delays: number;
+  reportToday?: ReportStatus | null;
+};
+export type ConTotals = {
+  activeProjects: number;
+  workersToday: number;
+  labourToday: number;
+  openTasks: number;
+  openIssues: number;
+  delays: number;
+  reportsMissing: number;
+  reportsToApprove: number;
+};
+export type ConProjects = { projects: ConProject[]; totals: ConTotals; isAdmin: boolean };
+
+export type StockRow = { materialId: number; name: string; unit: string; received: number; used: number; wasted: number; balance: number };
+export type ProjectDashboard = {
+  project: Pick<ConProject, "id" | "name" | "code" | "clientName" | "address" | "city" | "startDate" | "endDate" | "budget" | "status" | "progressPct">;
+  today: { present: number; halfDay: number; absent: number; labour: number; report?: ReportStatus | null; reportId?: number | null };
+  labourWeek: number;
+  labourMonth: number;
+  openTasks: number;
+  overdueTasks: number;
+  openIssues: number;
+  delays: number;
+  stock: StockRow[];
+  isAdmin: boolean;
+};
+
+export type ConStaff = { id: number; name: string; phone: string; isActive: boolean; role: string; projectIds: number[] };
+export type ConWorker = {
+  id: number;
+  clientRef: string;
+  name: string;
+  phone?: string | null;
+  trade?: string | null;
+  workerType: "Own" | "Subcontractor";
+  subcontractor?: string | null;
+  dailyWage: number;
+  otRate: number;
+  isActive: boolean;
+};
+
+export type AttStatus = "P" | "H" | "A";
+export type AttendanceRow = {
+  workerId: number;
+  name: string;
+  trade?: string | null;
+  workerType: string;
+  subcontractor?: string | null;
+  dailyWage: number;
+  status?: AttStatus | null;
+  hours?: number | null;
+  otHours?: number | null;
+  wage?: number | null;
+  note?: string | null;
+};
+export type AttendanceDay = { projectId: number; date: string; items: AttendanceRow[]; present: number; halfDay: number; absent: number; labour: number };
+
+export type ReportStatus = "Draft" | "Submitted" | "Approved";
+export type DailyReport = {
+  id: number;
+  weather?: string | null;
+  workDone?: string | null;
+  plannedTomorrow?: string | null;
+  delays?: string | null;
+  notes?: string | null;
+  progressPct?: number | null;
+  status: ReportStatus;
+  submittedBy?: string | null;
+  submittedDt?: string | null;
+  approvedBy?: string | null;
+  approvedDt?: string | null;
+};
+export type DailyReportDay = {
+  report: DailyReport | null;
+  project: { id: number; name: string; progressPct: number };
+  date: string;
+  day: {
+    present: number;
+    halfDay: number;
+    labour: number;
+    byTrade: { trade: string; count: number }[];
+    materials: { name: string; unit: string; kind: string; quantity: number }[];
+    tasksDone: string[];
+    issuesResolved: string[];
+    issuesRaised: { title: string; causesDelay: boolean }[];
+  };
+  canApprove: boolean;
+};
+export type ReportListRow = {
+  id: number;
+  projectId: number;
+  projectName: string;
+  reportDate: string;
+  status: ReportStatus;
+  progressPct?: number | null;
+  workDone?: string | null;
+  delays?: string | null;
+  submittedBy?: string | null;
+  submittedDt?: string | null;
+};
+
+export type ConMaterial = { id: number; clientRef: string; name: string; unit: string; category?: string | null };
+export type TxnKind = "Received" | "Used" | "Wasted" | "Returned";
+export type MaterialTxn = {
+  id: number;
+  clientRef: string;
+  materialId: number;
+  material: string;
+  unit: string;
+  txnDate: string;
+  kind: TxnKind | "Reversal";
+  quantity: number;
+  rate?: number | null;
+  amount?: number | null;
+  supplier?: string | null;
+  reference?: string | null;
+  note?: string | null;
+  reversesId?: number | null;
+  isReversed: boolean;
+  createdBy?: string | null;
+};
+
+export type TaskKind = "Task" | "Issue";
+export type TaskStatus = "Open" | "InProgress" | "Done";
+export type ConTask = {
+  id: number;
+  clientRef: string;
+  kind: TaskKind;
+  title: string;
+  details?: string | null;
+  assignedTo?: number | null;
+  assignedName?: string | null;
+  dueDate?: string | null;
+  priority: "Low" | "Normal" | "High";
+  status: TaskStatus;
+  progressPct: number;
+  causesDelay: boolean;
+  doneDt?: string | null;
+  createdBy?: string | null;
+  createdDt?: string | null;
+};
+
+/** Result plus whether it came from the phone's copy because the server could not be reached. */
+export type CachedResult<T> = ApiResult<T> & { fromPhone?: boolean };
+
+/** GET that keeps the last answer on the phone and shows it when there is no network. */
+async function cachedGet<T>(path: string, params?: Record<string, unknown>): Promise<CachedResult<T>> {
+  const key = `${CACHE}${path}?${JSON.stringify(params ?? {})}`;
+  const r = await call<T>("get", `${R}${path}`, undefined, params);
+  if (r.ok) {
+    void AsyncStorage.setItem(key, JSON.stringify(r.data ?? null)).catch(() => undefined);
+    return r;
+  }
+  if (r.status === undefined) {
+    try {
+      const raw = await AsyncStorage.getItem(key);
+      if (raw) return { ok: true, message: "Showing the last saved copy (no network).", data: JSON.parse(raw) as T, fromPhone: true };
+    } catch {
+      /* no copy */
+    }
+  }
+  if (r.status === 403) r.message = "Only construction admins and their site staff can use this. Sign out and sign in again.";
+  return r;
+}
+
+/** Removes the phone's copies (on sign out). */
+export async function clearConstructionCache() {
+  const keys = (await AsyncStorage.getAllKeys()).filter((k) => k.startsWith(CACHE));
+  if (keys.length) await AsyncStorage.multiRemove(keys);
+}
+
+/** yyyy-mm-dd of a local date (what the API takes for a day). */
+export const dayKey = (d: Date = new Date()) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+/** A new id for an entry, made on the phone before the first send. */
+export const newRef = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}-${Math.random().toString(36).slice(2, 6)}`;
+
+export const getProjects = () => cachedGet<ConProjects>("Projects");
+export const saveProject = (p: Record<string, unknown>) => call<{ id: number; name: string }>("post", `${R}SaveProject`, p);
+export const getProjectDashboard = (projectId: number) => cachedGet<ProjectDashboard>("ProjectDashboard", { projectId });
+
+export const listConStaff = () => call<ConStaff[]>("get", `${R}Staff`);
+export const saveConStaff = (s: Record<string, unknown>) => call<{ id: number }>("post", `${R}SaveStaff`, s);
+
+export const getWorkers = (all = false) => cachedGet<{ items: ConWorker[]; trades: string[] }>("Workers", { all });
+export const getAttendance = (projectId: number, date: string) => cachedGet<AttendanceDay>("Attendance", { projectId, date });
+
+export const getDailyReport = (projectId: number, date: string) => cachedGet<DailyReportDay>("DailyReport", { projectId, date });
+export const listDailyReports = (params: { projectId?: number; status?: string; from?: string; to?: string }) =>
+  call<ReportListRow[]>("get", `${R}DailyReports`, undefined, params);
+export const approveDailyReport = (id: number, approve: boolean, comment?: string) =>
+  call<{ id: number; status: ReportStatus }>("post", `${R}ApproveDailyReport`, undefined, { id, approve, comment });
+
+export const getMaterials = () => cachedGet<{ items: ConMaterial[]; units: string[] }>("Materials");
+export const getMaterialTxns = (projectId: number, materialId?: number) => cachedGet<MaterialTxn[]>("MaterialTxns", { projectId, materialId });
+export const reverseMaterialTxn = (id: number, reason: string) => call<{ id: number }>("post", `${R}ReverseMaterialTxn`, { id, reason });
+export const getStock = (projectId: number) => cachedGet<StockRow[]>("Stock", { projectId });
+
+export const getTasks = (projectId: number, kind?: TaskKind, status?: string) => cachedGet<ConTask[]>("Tasks", { projectId, kind, status });
+
+export type SyncItemResult = { index: number; op: string; result: boolean; message: string; data?: unknown };
+export const syncConstruction = (ops: { op: string; data: unknown }[]) =>
+  call<{ results: SyncItemResult[]; saved: number; failed: number }>("post", `${R}Sync`, { ops }, undefined, 60000);

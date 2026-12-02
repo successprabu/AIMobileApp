@@ -15,6 +15,7 @@ import {
   setStoredUserJson,
 } from "../storage/userStorage";
 import { installSessionInterceptors, onSessionRenewed, revokeSession, sessionEndsAt } from "../api/session";
+import { clearConstructionCache } from "../api/construction";
 
 type AuthContextValue = {
   user: AuthUser | null;
@@ -105,6 +106,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       /* never blocks signing out */
     }
     await revokeSession();
+    // Construction: drop this login's cached site data (entries not sent yet stay, kept apart per login).
+    await clearConstructionCache().catch(() => undefined);
     await clearStoredUser();
     setUser(null);
   }, []);
