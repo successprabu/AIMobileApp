@@ -353,3 +353,27 @@ export type ConPayment = {
 export const getPayments = (params: { workerId?: number; from?: string; to?: string }) =>
   call<{ items: ConPayment[]; total: number }>("get", `${R}Payments`, undefined, params);
 export const deletePayment = (id: number) => call<{ id: number }>("post", `${R}DeletePayment`, undefined, { id });
+
+// ---------------------------------------------------------------- timeline and weekly / monthly report
+
+export type ConEventType = "attendance" | "report" | "approved" | "delay" | "material" | "task" | "issue" | "done" | "photo" | "payment";
+export type ConEvent = { at: string; type: ConEventType; title: string; detail?: string | null; by?: string | null };
+export const getTimeline = (projectId: number, days = 14) =>
+  cachedGet<{ project: { id: number; name: string }; since: string; items: ConEvent[] }>("Timeline", { projectId, days });
+
+export type PeriodReport = {
+  project: { id: number; name: string; clientName?: string | null; address?: string | null; city?: string | null; startDate?: string | null; endDate?: string | null; progressPct: number; status: string };
+  from: string;
+  to: string;
+  progressFrom?: number | null;
+  progressTo: number;
+  days: { date: string; present: number; half: number; wages: number }[];
+  totals: { workDays: number; manDays: number; labour: number; materialCost: number; photos: number; reports: number; tasksDone: number; issuesResolved: number; openIssues: number };
+  materials: { name: string; unit: string; received: number; used: number; wasted: number; cost: number }[];
+  reports: { reportDate: string; status: ReportStatus; weather?: string | null; workDone?: string | null; delays?: string | null; progressPct?: number | null }[];
+  done: { kind: TaskKind; title: string; doneDt: string }[];
+  openIssues: { title: string; causesDelay: boolean; createdDt: string }[];
+  isAdmin: boolean;
+};
+export const getPeriodReport = (projectId: number, from: string, to: string) =>
+  call<PeriodReport>("get", `${R}PeriodReport`, undefined, { projectId, from, to });

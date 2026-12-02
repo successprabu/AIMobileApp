@@ -9,6 +9,8 @@ import {
   type ConPayment, type ConProject, type LabourReport, type LabourWorker,
 } from "../../api/construction";
 import { saveCon } from "../../construction/conQueue";
+import { esc, PERIODS, periodRange as range, type Period } from "../../construction/periods";
+import { shareWorkbook } from "../../export/reportExport";
 import Sheet from "../../components/ui/Sheet";
 import { Notice } from "../../components/ui/AuthUi";
 import { useCheer } from "../../components/construction/Cheer";
@@ -16,33 +18,8 @@ import { formatInr } from "../../utils/formatCurrency";
 import { sharePdfFromHtml } from "../../export/reportExport";
 import { CON, Card, Empty, SectionTitle, Stat, styles } from "../../components/construction/ConUi";
 
-type Period = "thisWeek" | "lastWeek" | "thisMonth" | "lastMonth";
-const PERIODS: { id: Period; label: string }[] = [
-  { id: "thisWeek", label: "This week" },
-  { id: "lastWeek", label: "Last week" },
-  { id: "thisMonth", label: "This month" },
-  { id: "lastMonth", label: "Last month" },
-];
-
-/** Monday-to-Sunday weeks and calendar months, as yyyy-mm-dd. */
-function range(p: Period): { from: string; to: string } {
-  const now = new Date();
-  const d = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  if (p === "thisMonth") return { from: dayKey(new Date(d.getFullYear(), d.getMonth(), 1)), to: dayKey(d) };
-  if (p === "lastMonth") return { from: dayKey(new Date(d.getFullYear(), d.getMonth() - 1, 1)), to: dayKey(new Date(d.getFullYear(), d.getMonth(), 0)) };
-  const monday = new Date(d);
-  monday.setDate(d.getDate() - ((d.getDay() + 6) % 7));
-  if (p === "thisWeek") return { from: dayKey(monday), to: dayKey(d) };
-  const lastMon = new Date(monday);
-  lastMon.setDate(monday.getDate() - 7);
-  const lastSun = new Date(monday);
-  lastSun.setDate(monday.getDate() - 1);
-  return { from: dayKey(lastMon), to: dayKey(lastSun) };
-}
-
 const fmt = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
-const ENTITY: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" };
-const esc = (s: unknown) => String(s ?? "").replace(/[&<>"]/g, (ch) => ENTITY[ch] ?? ch);
+
 
 /** 💰 Admin: days, overtime and wages per worker for a week or month, to pay workers and subcontractors. */
 export default function ConLabourScreen({ navigation, route }: MainStackProps<"ConLabour">) {
@@ -149,6 +126,30 @@ export default function ConLabourScreen({ navigation, route }: MainStackProps<"C
     }
   };
 
+  /** Wages as an Excel file: one row per worker, one per team and one per day. */
+  const shareExcel = async () => {
+    if (!data) return;
+    try {
+      await shareWorkbook(
+        [
+          {
+            name: "Workers",
+            rows: data.workers.map((w) => ({
+              Worker: w.name, Team: w.workerType === "Subcontractor" ? w.subcontractor ?? "Subcontractor" : "Own", Trade: w.trade ?? "",
+              Present: w.present, "Half days": w.halfDays, Absent: w.absent, Days: w.days, "OT hours": w.otHours,
+              Wages: w.wages, "Paid (these days)": w.paid, "To pay (all time)": Math.max(0, w.balance),
+            })),
+          },
+          { name: "Teams", rows: data.groups.map((g) => ({ Team: g.group, Workers: g.workers, "Man-days": g.days, Wages: g.wages })) },
+          { name: "Days", rows: data.byDay.map((d) => ({ Date: d.date.slice(0, 10), Workers: d.workers, Wages: d.wages })) },
+        ],
+        `Wages_${from}_${to}.xlsx`
+      );
+    } catch {
+      setMessage(tx("The file could not be made."));
+    }
+  };
+
   return (
     <View style={{ flex: 1, backgroundColor: c.background }}>
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 48 }}
@@ -177,9 +178,14 @@ export default function ConLabourScreen({ navigation, route }: MainStackProps<"C
               <Stat icon="cash-clock" value={formatInr(Math.max(0, data.totals.balance))} label={tx("Still to pay (all time)")} color={data.totals.balance > 0 ? CON.red : CON.green} />
             </View>
 
-            <Button mode="contained" icon="file-pdf-box" buttonColor={CON.accent} onPress={() => void share()} style={{ borderRadius: 12, marginBottom: 14 }}>
-              {tx("Share as PDF")}
-            </Button>
+            <View style={{ flexDirection: "row", gap: 10, marginBottom: 14 }}>
+              <Button mode="contained" icon="file-pdf-box" buttonColor={CON.accent} onPress={() => void share()} style={{ flex: 1, borderRadius: 12 }}>
+                {tx("PDF")}
+              </Button>
+              <Button mode="contained" icon="microsoft-excel" buttonColor={CON.green} onPress={() => void shareExcel()} style={{ flex: 1, borderRadius: 12 }}>
+                {tx("Excel")}
+              </Button>
+            </View>
 
             <SectionTitle icon="account-group-outline" text={`👷 ${tx("By team")}`} />
             <Card>
