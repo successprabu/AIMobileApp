@@ -26,6 +26,24 @@ export type TransactionFormData = {
   othersRemark?: string;
   /** Others (gold): weight in grams, for the gold value. */
   weightGrams?: number | null;
+  /** Which side collected it when the function has two (bride / groom). */
+  side?: string | null;
+  /** Id given on the phone, so a receipt sent twice (offline, retry) is saved once. */
+  clientRef?: string;
+  /** Ask the server to warn if the same name, village and amount is already in the function. */
+  checkDuplicate?: boolean;
+};
+
+/** The earlier entry the server found when a receipt looks like a duplicate. */
+export type DuplicateEntry = {
+  id: number;
+  name: string;
+  initial?: string | null;
+  villageName: string;
+  amount: number;
+  createdDt: string;
+  side?: string | null;
+  createdByName?: string | null;
 };
 
 export type LastRecordResponse = {
@@ -44,7 +62,7 @@ export type LastRecordResponse = {
 export type TransactionSaveResponse = {
   result: boolean;
   message?: string;
-  data?: LastRecordResponse["data"];
+  data?: LastRecordResponse["data"] & { duplicate?: DuplicateEntry; alreadySaved?: boolean };
 };
 
 export type ImportRecord = {

@@ -18,9 +18,12 @@ import {
   Card,
   Divider,
   Snackbar,
+  Switch,
   Text,
   TextInput,
 } from "react-native-paper";
+import { useTx } from "../i18n/site";
+import { useAppTheme } from "../hooks/useAppTheme";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useTranslation } from "react-i18next";
 import { useNavigation } from "@react-navigation/native";
@@ -62,6 +65,7 @@ function emptyForm(customerId: number): FunctionFormData {
     funPersionNames: "",
     remarks: "",
     funMessage: "",
+    sideNames: "",
     createdBy: "SYSTEM",
     createdDt: dateUTC(),
     updatedBy: "SYSTEM",
@@ -93,6 +97,9 @@ function validateForm(
 
 export default function FunctionMasterScreen() {
   const { t } = useTranslation();
+  const tx = useTx();
+  const { theme } = useAppTheme();
+  const c = theme.colors;
   const { user, updateUser } = useAuth();
   const navigation = useNavigation<NativeStackNavigationProp<MainStackParamList>>();
   const scrollRef = useRef<ScrollView>(null);
@@ -241,6 +248,10 @@ export default function FunctionMasterScreen() {
       funPersionNames: fn.funPersionNames ?? "",
       remarks: fn.remarks ?? "",
       funMessage: fn.funMessage ?? "",
+      // Kept as they are: the phone does not edit the UPI details, and the server would clear them otherwise.
+      upiId: fn.upiId ?? null,
+      upiName: fn.upiName ?? null,
+      sideNames: fn.sideNames ?? "",
       createdBy: fn.createdBy ?? "SYSTEM",
       createdDt: fn.createdDt ?? dateUTC(),
       updatedBy: fn.updatedBy ?? "SYSTEM",
@@ -457,6 +468,41 @@ export default function FunctionMasterScreen() {
             {field("funPersionNames", "funPersionNames", true)}
             {field("remarks", "remarks", false, true)}
             {field("funMessage", "funMessage", false, true)}
+
+            <View style={{ marginTop: 12, padding: 12, borderRadius: 14, borderWidth: 1, borderColor: c.border }}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                <Text style={{ flex: 1, color: c.text, fontWeight: "700" }}>{tx("Two sides collect moi separately")}</Text>
+                <Switch
+                  value={!!formData.sideNames}
+                  onValueChange={(on) => setFormData((f) => ({ ...f, sideNames: on ? `${tx("Bride side")}|${tx("Groom side")}` : "" }))}
+                />
+              </View>
+              <Text style={{ color: c.textMuted, fontSize: 12, marginTop: 4 }}>
+                {tx("For weddings where the bride's and groom's families each have a counter. Each entry is marked with its side and you see totals per side.")}
+              </Text>
+              {!!formData.sideNames && (
+                <View style={{ flexDirection: "row", gap: 8, marginTop: 8 }}>
+                  {[0, 1].map((i) => (
+                    <TextInput
+                      key={i}
+                      mode="outlined"
+                      dense
+                      label={tx(i === 0 ? "First side" : "Second side")}
+                      value={(formData.sideNames ?? "").split("|")[i] ?? ""}
+                      maxLength={40}
+                      style={{ flex: 1 }}
+                      onChangeText={(v) =>
+                        setFormData((f) => {
+                          const parts = (f.sideNames || "|").split("|");
+                          parts[i] = v.replace(/\|/g, "");
+                          return { ...f, sideNames: `${parts[0] ?? ""}|${parts[1] ?? ""}` };
+                        })
+                      }
+                    />
+                  ))}
+                </View>
+              )}
+            </View>
 
             <View style={styles.actions}>
               <Button

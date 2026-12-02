@@ -18,6 +18,10 @@ import { useTranslation } from "react-i18next";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { authPost } from "../api/client";
+import { DuplicateCard, OfflineStrip, SidePicker, useFunctionInfo, useSide } from "../components/moitech/FunctionDay";
+import { isOffline, newClientRef, queueMoi } from "../utils/moiQueue";
+import { useTx } from "../i18n/site";
+import type { DuplicateEntry } from "../types/transaction";
 import { useVoiceInput } from "../hooks/useVoiceInput";
 import { PATHS } from "../api/endpoints";
 import NewReceiptHeaderRight from "../components/NewReceiptHeaderRight";
@@ -80,6 +84,8 @@ function emptyForm(customerId: number, functionId: number, userId: string): Tran
     returnStatus: "N",
     returnRemark: "",
     functionId,
+    // Given now, so the server saves this receipt once even if it is sent again (offline, or a retry).
+    clientRef: newClientRef(),
   };
 }
 
@@ -102,6 +108,11 @@ export default function NewReceiptScreen() {
     emptyForm(customerId, functionId, userId)
   );
   useSyncFormFunctionId(setFormData);
+  const tx = useTx();
+  const fnInfo = useFunctionInfo(customerId, functionId);
+  const { sides, side, setSide } = useSide(fnInfo);
+  const [sideError, setSideError] = useState(false);
+  const [dup, setDup] = useState<DuplicateEntry | null>(null);
   const [errors, setErrors] = useState<Partial<Record<keyof TransactionFormData, string>>>({});
   const [saving, setSaving] = useState(false);
   const [autoTranslateEnabled, setAutoTranslateEnabled] = useState(false);
@@ -233,8 +244,8 @@ export default function NewReceiptScreen() {
   };
 
   const handleSubmit = useCallback(
-    async (source: "manual" | "auto" | "voice" = "manual"): Promise<boolean> => {
-      if (saving) return false;
+    async (source: "manual" | "auto" | "voice" = "manual", force = false): Promise<boolean> => {
+      if (saving || (dup && !force)) return false;
 
       if (!functionId) {
         if (source !== "auto") showMessage(t("pleaseCreateFunction"), true);
@@ -247,13 +258,29 @@ export default function NewReceiptScreen() {
         return false;
       }
 
+      if (sides.length && !side) {
+        if (source !== "auto") setSideError(true);
+        return false;
+      }
+
+      const payload: TransactionFormData = { ...formData, side: side || null, checkDuplicate: !force };
+      const ready = () => {
+        setFormData(emptyForm(customerId, functionId, userId));
+        setErrors({});
+        resetFingerprintRef.current?.();
+      };
       setSaving(true);
       try {
         const res = await authPost<TransactionSaveResponse>(
           PATHS.SAVE_TRANSACTION,
-          formData as unknown as Record<string, unknown>
+          payload as unknown as Record<string, unknown>
         );
 
+        if (res.data?.duplicate) {
+          // Same name, village and amount already in this function: ask before saving it twice.
+          setDup(res.data.duplicate);
+          return false;
+        }
         if (res.result) {
           if (res.data) setLastRecord(res.data);
           setFormData(emptyForm(customerId, functionId, userId));
@@ -269,6 +296,14 @@ export default function NewReceiptScreen() {
         }
         return false;
       } catch (e: unknown) {
+        if (isOffline(e)) {
+          // No network: keep it on the phone and send it when the connection is back.
+          await queueMoi(payload);
+          setLastRecord({ transaction: { villageName: payload.villageName, name: payload.name, amount: payload.amount } });
+          ready();
+          showMessage(tx("No internet. Saved on this device; it will be sent automatically."));
+          return true;
+        }
         const msg =
           e && typeof e === "object" && "response" in e
             ? (e as { response?: { data?: { message?: string } } }).response?.data
@@ -280,7 +315,7 @@ export default function NewReceiptScreen() {
         setSaving(false);
       }
     },
-    [saving, functionId, formData, t, customerId, userId]
+    [saving, functionId, formData, t, customerId, userId, sides, side, dup, tx]
   );
 
   submitRef.current = handleSubmit;
@@ -308,6 +343,7 @@ export default function NewReceiptScreen() {
         contentContainerStyle={styles.scroll}
         keyboardShouldPersistTaps="handled"
       >
+        <OfflineStrip />
         {lastRecord?.transaction ? (
           <Card style={styles.card}>
             <Card.Title
@@ -467,7 +503,23 @@ export default function NewReceiptScreen() {
               style={[inputTheme.style, styles.amountInput]}
             />
 
+            <SidePicker sides={sides} value={side} error={sideError} onChange={(s) => { setSide(s); setSideError(false); }} />
+
             <Divider style={styles.divider} />
+
+            {dup && (
+              <DuplicateCard
+                dup={dup}
+                onCancel={() => {
+                  setDup(null);
+                  handleClear();
+                }}
+                onSaveAnyway={() => {
+                  setDup(null);
+                  void handleSubmit("manual", true);
+                }}
+              />
+            )}
 
             <View style={styles.actions}>
               <Button
