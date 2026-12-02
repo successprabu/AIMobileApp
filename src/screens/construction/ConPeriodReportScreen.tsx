@@ -10,6 +10,7 @@ import { formatInr } from "../../utils/formatCurrency";
 import { sharePdfFromHtml } from "../../export/reportExport";
 import { CON, Card, Empty, SectionTitle, Stat, styles } from "../../components/construction/ConUi";
 import { fmtQty } from "./ConProjectScreen";
+import ConProjectNav from "../../components/construction/ConProjectNav";
 
 /** 📊 The project's week or month on one page, to share with the owner or the client (PDF or WhatsApp). */
 export default function ConPeriodReportScreen({ navigation, route }: MainStackProps<"ConPeriodReport">) {
@@ -90,6 +91,7 @@ export default function ConPeriodReportScreen({ navigation, route }: MainStackPr
 
   return (
     <View style={{ flex: 1, backgroundColor: c.background }}>
+      <ConProjectNav projectId={projectId} current="ConPeriodReport" />
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 48 }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); void load(); }} />}>
         <View style={[styles.wrap, { marginBottom: 8 }]}>

@@ -17,6 +17,7 @@ import { useCheer } from "../../components/construction/Cheer";
 import { formatInr } from "../../utils/formatCurrency";
 import { sharePdfFromHtml } from "../../export/reportExport";
 import { CON, Card, Empty, SectionTitle, Stat, styles } from "../../components/construction/ConUi";
+import ConProjectNav from "../../components/construction/ConProjectNav";
 
 const fmt = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
 
@@ -152,6 +153,7 @@ export default function ConLabourScreen({ navigation, route }: MainStackProps<"C
 
   return (
     <View style={{ flex: 1, backgroundColor: c.background }}>
+      {!!route.params?.projectId && <ConProjectNav projectId={route.params.projectId} current="ConLabour" />}
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 48 }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); void load(); }} />}>
         <View style={[styles.wrap, { marginBottom: 8 }]}>

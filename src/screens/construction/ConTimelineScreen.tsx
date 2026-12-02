@@ -7,6 +7,7 @@ import { useAuth } from "../../context/AuthContext";
 import { useTx } from "../../i18n/site";
 import { getTimeline, photoSource, type ConEvent, type ConEventType } from "../../api/construction";
 import { CON, Card, Empty, OfflineNote } from "../../components/construction/ConUi";
+import ConProjectNav from "../../components/construction/ConProjectNav";
 
 const LOOK: Record<ConEventType, { emoji: string; color: string }> = {
   attendance: { emoji: "👷", color: CON.accent },
@@ -65,6 +66,7 @@ export default function ConTimelineScreen({ navigation, route }: MainStackProps<
 
   return (
     <View style={{ flex: 1, backgroundColor: c.background }}>
+      <ConProjectNav projectId={projectId} current="ConTimeline" />
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 48 }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); void load(); }} />}>
         <OfflineNote show={fromPhone} />

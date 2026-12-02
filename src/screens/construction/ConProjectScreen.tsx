@@ -8,6 +8,7 @@ import { useTx } from "../../i18n/site";
 import { getProjectDashboard, type ProjectDashboard } from "../../api/construction";
 import { formatInr } from "../../utils/formatCurrency";
 import { ActionTile, CON, Card, OfflineNote, Pill, reportColor, SectionTitle, Stat, SyncStrip, styles } from "../../components/construction/ConUi";
+import ConProjectNav from "../../components/construction/ConProjectNav";
 
 /** One site: today's numbers and the day's jobs, one tap each. */
 export default function ConProjectScreen({ navigation, route }: MainStackProps<"ConProject">) {
@@ -59,6 +60,7 @@ export default function ConProjectScreen({ navigation, route }: MainStackProps<"
 
   return (
     <View style={{ flex: 1, backgroundColor: c.background }}>
+      <ConProjectNav projectId={projectId} current="ConProject" />
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 48 }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); void load(); }} />}>
         <SyncStrip onSent={load} />

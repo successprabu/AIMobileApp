@@ -8,7 +8,7 @@
  */
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as FileSystem from "expo-file-system/legacy";
-import { syncConstruction, uploadConPhoto, type PhotoEntity } from "../api/construction";
+import { likelyOffline, markOffline, markOnline, syncConstruction, uploadConPhoto, type PhotoEntity } from "../api/construction";
 import { getStoredUserJson } from "../storage/userStorage";
 
 const KEY = "conOfflineQueue";
@@ -98,6 +98,8 @@ export function flushCon(): Promise<Map<string, Outcome> | null> {
       const batch = [...list.filter((p) => !p.error && !outcomes.has(p.id)), ...list.filter((p) => p.error && !outcomes.has(p.id))].slice(0, BATCH);
       if (batch.length === 0) break;
       const r = await syncConstruction(batch.map((p) => ({ op: p.op, data: p.data })));
+      if (r.status === undefined) markOffline();
+      else markOnline();
       if (!r.ok || !r.data) {
         if (r.status === undefined || r.status === 401) return outcomes.size ? outcomes : null;
         // The whole call was refused (e.g. not a construction login): keep everything, show the reason.
@@ -117,6 +119,7 @@ export function flushCon(): Promise<Map<string, Outcome> | null> {
     for (const p of (await mine()).filter((x) => x.op === "photo" && !outcomes.has(x.id))) {
       const d = p.data as PhotoData;
       const r = await uploadConPhoto(d);
+      if (!r.ok && r.status === undefined) markOffline();
       if (!r.ok && (r.status === undefined || r.status === 401)) return outcomes.size ? outcomes : null;
       outcomes.set(p.id, { result: r.ok, message: r.message, data: r.data });
       if (r.ok) void dropFiles(d);
@@ -182,8 +185,14 @@ export async function saveCon(op: ConOp, data: Record<string, unknown>, label: s
   const id = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
   const item: PendingCon = { id, op, data, label, projectId, savedAt: new Date().toISOString(), by: await me() };
   await write([...(await pendingCon()), item]);
+  // Known to be offline: keep it on the phone straight away (it goes with the next send).
+  if (likelyOffline()) return { ok: true, queued: true, message: "Saved on this phone. It will be sent when there is network." };
   if (flushing) await flushing.catch(() => null);
-  const outcomes = await flushCon().catch(() => null);
+  // Weak signal: do not keep the person waiting; after 8 seconds it is kept on the phone and sending goes on.
+  const outcomes = await Promise.race([
+    flushCon().catch(() => null),
+    new Promise<null>((done) => setTimeout(() => done(null), 8000)),
+  ]);
   const mine = outcomes?.get(id);
   if (!mine) return { ok: true, queued: true, message: "Saved on this phone. It will be sent when there is network." };
   if (!mine.result) {

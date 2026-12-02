@@ -54,11 +54,15 @@ export const refreshSession = (): Promise<string | null> => {
     const u = await read();
     if (!u?.refreshToken) return null;
     try {
+      // Give up after 10 seconds (no network at a site must not hold every request).
+      const ctl = new AbortController();
+      const timer = setTimeout(() => ctl.abort(), 10000);
       const r = await fetch(`${BASE_URL}Auth/Refresh`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ refreshToken: u.refreshToken }),
-      });
+        signal: ctl.signal,
+      }).finally(() => clearTimeout(timer));
       const body = (await r.json().catch(() => null)) as { result?: boolean; data?: { token: string; refreshToken: string; refreshExpires: string } } | null;
       if (!r.ok || !body?.result || !body.data?.token) return r.status === 401 ? "" : null;
       const latest = (await read()) ?? u;
