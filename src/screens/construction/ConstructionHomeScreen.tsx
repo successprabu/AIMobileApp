@@ -8,7 +8,7 @@ import type { MainStackParamList } from "../../navigation/types";
 import { useAppTheme } from "../../hooks/useAppTheme";
 import { useAuth } from "../../context/AuthContext";
 import { useTx } from "../../i18n/site";
-import { getProjects, type ConProject, type ConProjects } from "../../api/construction";
+import { getConPlan, getProjects, warmUpSites, type ConPlan, type ConProject, type ConProjects } from "../../api/construction";
 import { formatInr } from "../../utils/formatCurrency";
 import { FadeIn } from "../../components/mahal/MahalUi";
 import { CON, Card, Empty, OfflineNote, Pill, reportColor, SectionTitle, Stat, SyncStrip, styles } from "../../components/construction/ConUi";
@@ -25,6 +25,7 @@ export default function ConstructionHomeScreen() {
   const [fromPhone, setFromPhone] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [message, setMessage] = useState("");
+  const [plan, setPlan] = useState<ConPlan | null>(null);
 
   useLayoutEffect(() => navigation.setOptions({ title: tx("My sites") }), [navigation, tx]);
 
@@ -34,6 +35,8 @@ export default function ConstructionHomeScreen() {
     if (r.ok && r.data) {
       setData(r.data);
       setFromPhone(!!r.fromPhone);
+      // Keep each site's pages on the phone for when there is no signal at the site.
+      if (!r.fromPhone) void warmUpSites(r.data.projects);
     } else {
       setData((d) => d ?? { projects: [], totals: emptyTotals, isAdmin: user?.userType === "CU" });
       setMessage(tx(r.message));
@@ -43,7 +46,8 @@ export default function ConstructionHomeScreen() {
   useFocusEffect(
     useCallback(() => {
       void load();
-    }, [load])
+      if (user?.userType === "CU") void getConPlan().then((r) => r.ok && !r.fromPhone && r.data && setPlan(r.data));
+    }, [load, user?.userType])
   );
 
   const isAdmin = data?.isAdmin ?? user?.userType === "CU";
@@ -64,6 +68,16 @@ export default function ConstructionHomeScreen() {
           <Text style={{ color: c.text }}>{tx(lineOfTheDay())}</Text>
         </View>
 
+        {plan && !plan.paid && (plan.ended || plan.daysLeft <= 7) && (
+          <Pressable onPress={() => navigation.navigate("ConPlan")} accessibilityRole="button"
+            style={{ flexDirection: "row", alignItems: "center", gap: 10, borderRadius: 14, borderWidth: 1, padding: 12, marginBottom: 12,
+              borderColor: plan.ended ? CON.red : CON.amber, backgroundColor: `${plan.ended ? CON.red : CON.amber}14` }}>
+            <Text style={{ fontSize: 24 }}>{plan.ended ? "⏰" : "🎁"}</Text>
+            <Text style={{ color: c.text, flex: 1, fontWeight: "700" }}>
+              {plan.ended ? tx("Your free month is over. Tap to choose a plan.") : tx("Free trial: {{n}} days left. Tap to see plans.", { n: plan.daysLeft })}
+            </Text>
+          </Pressable>
+        )}
         <SyncStrip onSent={load} />
         <OfflineNote show={fromPhone} />
 

@@ -179,21 +179,57 @@ export type ConTask = {
 /** Result plus whether it came from the phone's copy because the server could not be reached. */
 export type CachedResult<T> = ApiResult<T> & { fromPhone?: boolean };
 
-/** GET that keeps the last answer on the phone and shows it when there is no network. */
-async function cachedGet<T>(path: string, params?: Record<string, unknown>): Promise<CachedResult<T>> {
-  const key = `${CACHE}${path}?${JSON.stringify(params ?? {})}`;
-  const r = await call<T>("get", `${R}${path}`, undefined, params);
+/**
+ * After a call finds no network, the next reads use the phone's copy at once for 30 seconds instead of each waiting
+ * for its own timeout (at a site with weak signal that made every screen hang). Any call that gets through clears it.
+ */
+let offlineUntil = 0;
+export const markOffline = () => {
+  offlineUntil = Date.now() + 30000;
+};
+export const markOnline = () => {
+  offlineUntil = 0;
+};
+export const likelyOffline = () => Date.now() < offlineUntil;
+
+const READ_TIMEOUT = 10000;
+const cacheKey = (path: string, params?: Record<string, unknown>) => `${CACHE}${path}?${JSON.stringify(params ?? {})}`;
+
+async function readCache<T>(key: string): Promise<T | null> {
+  try {
+    const raw = await AsyncStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : null;
+  } catch {
+    return null;
+  }
+}
+const writeCache = (key: string, data: unknown) => void AsyncStorage.setItem(key, JSON.stringify(data ?? null)).catch(() => undefined);
+
+/**
+ * GET that keeps the last answer on the phone and shows it when there is no network. When this exact page was
+ * never loaded (a new day at the site), `fallback` builds a usable empty page from what the phone has.
+ */
+async function cachedGet<T>(path: string, params?: Record<string, unknown>, fallback?: () => Promise<T | null>): Promise<CachedResult<T>> {
+  const key = cacheKey(path, params);
+  const fromPhone = async (): Promise<CachedResult<T> | null> => {
+    const copy = (await readCache<T>(key)) ?? (fallback ? await fallback() : null);
+    return copy ? { ok: true, message: "Showing the last saved copy (no network).", data: copy, fromPhone: true } : null;
+  };
+  if (likelyOffline()) {
+    const copy = await fromPhone();
+    if (copy) return copy;
+  }
+  const r = await call<T>("get", `${R}${path}`, undefined, params, READ_TIMEOUT);
   if (r.ok) {
-    void AsyncStorage.setItem(key, JSON.stringify(r.data ?? null)).catch(() => undefined);
+    markOnline();
+    writeCache(key, r.data);
     return r;
   }
   if (r.status === undefined) {
-    try {
-      const raw = await AsyncStorage.getItem(key);
-      if (raw) return { ok: true, message: "Showing the last saved copy (no network).", data: JSON.parse(raw) as T, fromPhone: true };
-    } catch {
-      /* no copy */
-    }
+    markOffline();
+    const copy = await fromPhone();
+    if (copy) return copy;
+    r.message = "No network, and this page was not opened on this phone before. Open it once with network.";
   }
   if (r.status === 403) r.message = "Only construction admins and their site staff can use this. Sign out and sign in again.";
   return r;
@@ -220,24 +256,65 @@ export const listConStaff = () => call<ConStaff[]>("get", `${R}Staff`);
 export const saveConStaff = (s: Record<string, unknown>) => call<{ id: number }>("post", `${R}SaveStaff`, s);
 
 export const getWorkers = (all = false) => cachedGet<{ items: ConWorker[]; trades: string[] }>("Workers", { all });
-export const getAttendance = (projectId: number, date: string) => cachedGet<AttendanceDay>("Attendance", { projectId, date });
+/** Attendance for a day. Offline on a new day: the workers from the last day loaded on this phone, not marked yet. */
+export const getAttendance = async (projectId: number, date: string) => {
+  const last = `${CACHE}lastAttendance:${projectId}`;
+  const r = await cachedGet<AttendanceDay>("Attendance", { projectId, date }, async () => {
+    const prev = await readCache<AttendanceDay>(last);
+    type W = Pick<AttendanceRow, "workerId" | "name" | "trade" | "workerType" | "subcontractor" | "dailyWage">;
+    let workers: W[] | undefined = prev?.items;
+    if (!workers) {
+      const all = await readCache<{ items: ConWorker[] }>(cacheKey("Workers", { all: true }));
+      workers = all?.items
+        .filter((w) => w.isActive)
+        .map((w) => ({ workerId: w.id, name: w.name, trade: w.trade, workerType: w.workerType, subcontractor: w.subcontractor, dailyWage: w.dailyWage }));
+    }
+    if (!workers) return null;
+    return {
+      projectId, date, present: 0, halfDay: 0, absent: 0, labour: 0,
+      items: workers.map((w): AttendanceRow => ({
+        workerId: w.workerId, name: w.name, trade: w.trade, workerType: w.workerType, subcontractor: w.subcontractor, dailyWage: w.dailyWage,
+        status: null, hours: null, otHours: null, wage: null, note: null,
+      })),
+    };
+  });
+  if (r.ok && r.data && !r.fromPhone) writeCache(last, r.data);
+  return r;
+};
 
-export const getDailyReport = (projectId: number, date: string) => cachedGet<DailyReportDay>("DailyReport", { projectId, date });
+/** The day's report. Offline on a new day: an empty report to fill in (sent later). */
+export const getDailyReport = (projectId: number, date: string) =>
+  cachedGet<DailyReportDay>("DailyReport", { projectId, date }, async () => {
+    const dash = await readCache<ProjectDashboard>(cacheKey("ProjectDashboard", { projectId }));
+    const list = dash ? null : await readCache<ConProjects>(cacheKey("Projects"));
+    const p = dash?.project ?? list?.projects.find((x) => x.id === projectId);
+    if (!p) return null;
+    return {
+      report: null,
+      project: { id: projectId, name: p.name, progressPct: p.progressPct },
+      date,
+      day: { present: 0, halfDay: 0, labour: 0, byTrade: [], materials: [], tasksDone: [], issuesResolved: [], issuesRaised: [] },
+      canApprove: false,
+    };
+  });
 export const listDailyReports = (params: { projectId?: number; status?: string; from?: string; to?: string }) =>
   call<ReportListRow[]>("get", `${R}DailyReports`, undefined, params);
 export const approveDailyReport = (id: number, approve: boolean, comment?: string) =>
   call<{ id: number; status: ReportStatus }>("post", `${R}ApproveDailyReport`, undefined, { id, approve, comment });
 
-export const getMaterials = () => cachedGet<{ items: ConMaterial[]; units: string[] }>("Materials");
-export const getMaterialTxns = (projectId: number, materialId?: number) => cachedGet<MaterialTxn[]>("MaterialTxns", { projectId, materialId });
+export const getMaterials = () =>
+  cachedGet<{ items: ConMaterial[]; units: string[] }>("Materials", undefined, async () => ({ items: [], units: ["Bag", "Kg", "Ton", "Cft", "Load", "Nos"] }));
+export const getMaterialTxns = (projectId: number, materialId?: number) =>
+  cachedGet<MaterialTxn[]>("MaterialTxns", { projectId, materialId }, async () => []);
 export const reverseMaterialTxn = (id: number, reason: string) => call<{ id: number }>("post", `${R}ReverseMaterialTxn`, { id, reason });
-export const getStock = (projectId: number) => cachedGet<StockRow[]>("Stock", { projectId });
+export const getStock = (projectId: number) => cachedGet<StockRow[]>("Stock", { projectId }, async () => []);
 
-export const getTasks = (projectId: number, kind?: TaskKind, status?: string) => cachedGet<ConTask[]>("Tasks", { projectId, kind, status });
+export const getTasks = (projectId: number, kind?: TaskKind, status?: string) =>
+  cachedGet<ConTask[]>("Tasks", { projectId, kind, status }, async () => []);
 
 export type SyncItemResult = { index: number; op: string; result: boolean; message: string; data?: unknown };
 export const syncConstruction = (ops: { op: string; data: unknown }[]) =>
-  call<{ results: SyncItemResult[]; saved: number; failed: number }>("post", `${R}Sync`, { ops }, undefined, 60000);
+  call<{ results: SyncItemResult[]; saved: number; failed: number }>("post", `${R}Sync`, { ops }, undefined, 25000);
 
 // ---------------------------------------------------------------- photos
 
@@ -254,7 +331,7 @@ export type ConPhoto = {
 };
 
 export const getPhotos = (projectId: number, opts: { date?: string; entity?: PhotoEntity; entityId?: number } = {}) =>
-  cachedGet<ConPhoto[]>("Photos", { projectId, ...opts });
+  cachedGet<ConPhoto[]>("Photos", { projectId, ...opts }, async () => []);
 export const deletePhoto = (id: number) => call<{ id: number }>("post", `${R}DeletePhoto`, undefined, { id });
 
 /** An <Image> source for a saved photo (the request carries the sign-in). */
@@ -377,3 +454,42 @@ export type PeriodReport = {
 };
 export const getPeriodReport = (projectId: number, from: string, to: string) =>
   call<PeriodReport>("get", `${R}PeriodReport`, undefined, { projectId, from, to });
+
+/**
+ * While there is network, loads each site's pages onto the phone (today's attendance, the materials list, open tasks
+ * and issues, stock, workers), so they open at the site even with no signal. At most every 15 minutes.
+ */
+let warmedAt = 0;
+export async function warmUpSites(projects: ConProject[]) {
+  if (Date.now() - warmedAt < 15 * 60000 || likelyOffline()) return;
+  warmedAt = Date.now();
+  const today = dayKey();
+  await Promise.all([getMaterials(), getWorkers(true)]);
+  for (const p of projects.filter((x) => x.isActive && x.status !== "Completed").slice(0, 12)) {
+    if (likelyOffline()) return;
+    await Promise.all([
+      getProjectDashboard(p.id), getAttendance(p.id, today), getDailyReport(p.id, today), getStock(p.id),
+      getTasks(p.id, "Task", "open"), getTasks(p.id, "Issue", "open"), getPhotos(p.id, { date: today }),
+    ]).catch(() => undefined);
+  }
+}
+
+// ---------------------------------------------------------------- plan (prices as on the website)
+
+export type ConPlan = {
+  plan: string;
+  cycle: string;
+  paid: boolean;
+  endDate: string;
+  daysLeft: number;
+  ended: boolean;
+  trialDays: number;
+  prices: { monthly: number; yearly: number; yearlySaving: number };
+  whatsapp: string;
+  isAdmin: boolean;
+};
+export const getConPlan = () =>
+  cachedGet<ConPlan>("Plan", undefined, async () => ({
+    plan: "Free trial", cycle: "trial", paid: false, endDate: "", daysLeft: 0, ended: false, trialDays: 30,
+    prices: { monthly: 399, yearly: 3990, yearlySaving: 798 }, whatsapp: "918050386769", isAdmin: true,
+  }));

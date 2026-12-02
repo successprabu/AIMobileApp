@@ -7,6 +7,7 @@ import { useTx } from "../../i18n/site";
 import { dayKey } from "../../api/construction";
 import ConPhotos from "../../components/construction/ConPhotos";
 import { Card, DayBar, SectionTitle, SyncStrip } from "../../components/construction/ConUi";
+import ConProjectNav from "../../components/construction/ConProjectNav";
 
 /** 📸 Site photos day by day: progress, work done, deliveries, problems. */
 export default function ConPhotosScreen({ navigation, route }: MainStackProps<"ConPhotos">) {
@@ -21,6 +22,7 @@ export default function ConPhotosScreen({ navigation, route }: MainStackProps<"C
 
   return (
     <View style={{ flex: 1, backgroundColor: c.background }}>
+      <ConProjectNav projectId={projectId} current="ConPhotos" />
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 48 }}>
         <DayBar date={date} onChange={setDate} />
         <SyncStrip />

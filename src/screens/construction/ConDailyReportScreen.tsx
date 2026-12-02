@@ -16,6 +16,7 @@ import ConPhotos from "../../components/construction/ConPhotos";
 import { useCheer } from "../../components/construction/Cheer";
 import { sharePdfFromHtml } from "../../export/reportExport";
 import { Share } from "react-native";
+import ConProjectNav from "../../components/construction/ConProjectNav";
 
 type Fields = { weather: string; workDone: string; plannedTomorrow: string; delays: string; notes: string; progressPct: number | null };
 const EMPTY: Fields = { weather: "", workDone: "", plannedTomorrow: "", delays: "", notes: "", progressPct: null };
@@ -167,6 +168,7 @@ export default function ConDailyReportScreen({ navigation, route }: MainStackPro
 
   return (
     <View style={{ flex: 1, backgroundColor: c.background }}>
+      <ConProjectNav projectId={projectId} current="ConDailyReport" />
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 48 }} keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); void load(); }} />}>
         <DayBar date={date} onChange={(x) => (dirty ? setMessage(tx("Save first, then change the day.")) : setDate(x))} />

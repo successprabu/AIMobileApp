@@ -13,6 +13,7 @@ import Sheet from "../../components/ui/Sheet";
 import { CON, Card, Empty, OfflineNote, Pill, SyncStrip, styles } from "../../components/construction/ConUi";
 import ConPhotos from "../../components/construction/ConPhotos";
 import { useCheer } from "../../components/construction/Cheer";
+import ConProjectNav from "../../components/construction/ConProjectNav";
 
 type Form = {
   id: number;
@@ -109,6 +110,7 @@ export default function ConTasksScreen({ navigation, route }: MainStackProps<"Co
 
   return (
     <View style={{ flex: 1, backgroundColor: c.background }}>
+      <ConProjectNav projectId={projectId} current={kind} />
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 96 }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); void load(); }} />}>
         <SyncStrip onSent={load} />

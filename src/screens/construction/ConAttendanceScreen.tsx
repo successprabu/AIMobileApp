@@ -10,6 +10,7 @@ import { formatInr } from "../../utils/formatCurrency";
 import Sheet from "../../components/ui/Sheet";
 import { CON, Card, DayBar, Empty, OfflineNote, SyncStrip, styles } from "../../components/construction/ConUi";
 import { useCheer } from "../../components/construction/Cheer";
+import ConProjectNav from "../../components/construction/ConProjectNav";
 
 type Row = {
   key: string;
@@ -165,6 +166,7 @@ export default function ConAttendanceScreen({ navigation, route }: MainStackProp
 
   return (
     <View style={{ flex: 1, backgroundColor: c.background }}>
+      <ConProjectNav projectId={projectId} current="ConAttendance" />
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 140 }} keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); void load(); }} />}>
         <DayBar date={date} onChange={(d) => (dirty ? setMessage(tx("Save first, then change the day.")) : setDate(d))} />

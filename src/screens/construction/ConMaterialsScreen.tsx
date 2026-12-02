@@ -15,6 +15,7 @@ import Sheet from "../../components/ui/Sheet";
 import { CON, Card, Empty, OfflineNote, Pill, SyncStrip, styles } from "../../components/construction/ConUi";
 import { fmtQty } from "./ConProjectScreen";
 import { useCheer } from "../../components/construction/Cheer";
+import ConProjectNav from "../../components/construction/ConProjectNav";
 
 const KINDS: { id: TxnKind; label: string; color: string; icon: string }[] = [
   { id: "Received", label: "Received", color: CON.green, icon: "truck-delivery-outline" },
@@ -119,6 +120,7 @@ export default function ConMaterialsScreen({ navigation, route }: MainStackProps
 
   return (
     <View style={{ flex: 1, backgroundColor: c.background }}>
+      <ConProjectNav projectId={projectId} current="ConMaterials" />
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 96 }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); void load(); }} />}>
         <SyncStrip onSent={load} />
