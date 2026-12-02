@@ -98,7 +98,7 @@ export default function AppBottomBar() {
   const open = (screen: keyof MainStackParamList) => {
     const stack = homeStack;
     if (!stack?.key) {
-      navigation.navigate("Home" as never, { screen } as never);
+      (navigation as unknown as { navigate: (n: string, p: object) => void }).navigate("Home", { screen });
       return;
     }
     const home = stack.routes.find((r) => r.name === "Dashboard") ?? { name: "Dashboard" };
