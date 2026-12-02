@@ -13,14 +13,13 @@ import { Text } from "react-native-paper";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useAppTheme } from "../../hooks/useAppTheme";
 import { HeroArt, ND, useLoop, useMotionOn, type HeroArtKind } from "./Motion";
+import type { HeroPalette } from "../../constants/products";
 
 
 type IconName = keyof typeof MaterialCommunityIcons.glyphMap;
 
 /** Deep brand colours for the hero; the layered circles give it a gradient look without an extra library. */
-const HERO_BG = "#b0124f";
-const HERO_DEEP = "#7a0a3a";
-const HERO_GLOW = "#ec407a";
+const BRAND_HERO: HeroPalette = { bg: "#b0124f", deep: "#7a0a3a", glow: "#ec407a" };
 
 /** Fades and lifts its children in after `delay` ms. */
 export function Rise({ delay = 0, style, children }: { delay?: number; style?: StyleProp<ViewStyle>; children: React.ReactNode }) {
@@ -95,14 +94,16 @@ function Blob({ on, size, color, top, left, right, duration }: { on: boolean; si
   );
 }
 
-const HERO_ICONS: { name: IconName; size: number; top: number; left?: `${number}%`; right?: `${number}%` }[] = [
-  { name: "ring", size: 26, top: 34, left: "21%" },
-  { name: "flower-tulip-outline", size: 22, top: 84, left: "4%" },
-  { name: "party-popper", size: 24, top: 30, right: "9%" },
-  { name: "gift-outline", size: 22, top: 92, right: "5%" },
-  { name: "heart-outline", size: 18, top: 140, left: "14%" },
-  { name: "silverware-fork-knife", size: 18, top: 146, right: "16%" },
+/** Where the six floating pictures sit; which pictures depends on the product (`icons`). */
+const HERO_SPOTS: { size: number; top: number; left?: `${number}%`; right?: `${number}%` }[] = [
+  { size: 26, top: 34, left: "21%" },
+  { size: 22, top: 84, left: "4%" },
+  { size: 24, top: 30, right: "9%" },
+  { size: 22, top: 92, right: "5%" },
+  { size: 18, top: 140, left: "14%" },
+  { size: 18, top: 146, right: "16%" },
 ];
+const HERO_ICONS: IconName[] = ["ring", "flower-tulip-outline", "party-popper", "gift-outline", "heart-outline", "silverware-fork-knife"];
 
 /**
  * The coloured top of the sign-in and sign-up screens: drifting glow, floating icons, the screen's animated picture
@@ -116,6 +117,8 @@ export function AuthHero({
   compact,
   art = "success",
   paddingTop = 0,
+  palette = BRAND_HERO,
+  icons = HERO_ICONS,
 }: {
   title: string;
   subtitle?: string;
@@ -124,15 +127,19 @@ export function AuthHero({
   compact?: boolean;
   art?: HeroArtKind;
   paddingTop?: number;
+  /** Product colours (DigiMoi / Mahal pink, Construction orange, School green). */
+  palette?: HeroPalette;
+  /** Six small pictures floating in the hero. */
+  icons?: IconName[];
 }) {
   const on = useMotionOn();
   return (
-    <View style={[styles.hero, { paddingTop: paddingTop + (compact ? 10 : 22), paddingBottom: compact ? 54 : 66 }]}>
-      <Blob on={on} size={260} color={HERO_GLOW} top={-120} left={-80} duration={5200} />
-      <Blob on={on} size={220} color={HERO_DEEP} top={60} right={-90} duration={6400} />
+    <View style={[styles.hero, { backgroundColor: palette.bg, paddingTop: paddingTop + (compact ? 10 : 22), paddingBottom: compact ? 54 : 66 }]}>
+      <Blob on={on} size={260} color={palette.glow} top={-120} left={-80} duration={5200} />
+      <Blob on={on} size={220} color={palette.deep} top={60} right={-90} duration={6400} />
       <Blob on={on} size={120} color="rgba(255,255,255,0.08)" top={compact ? 120 : 180} left={40} duration={4600} />
-      {HERO_ICONS.slice(0, compact ? 4 : 6).map((i, n) => (
-        <FloatIcon key={i.name} on={on} {...i} delay={n * 350} />
+      {HERO_SPOTS.slice(0, compact ? 4 : 6).map((spot, n) => (
+        <FloatIcon key={`${n}${icons[n]}`} on={on} name={icons[n] ?? HERO_ICONS[n]} {...spot} delay={n * 350} />
       ))}
 
       {onBack ? (
@@ -286,7 +293,7 @@ export function PopCheck({ label }: { label: string }) {
 
 const styles = StyleSheet.create({
   hero: {
-    backgroundColor: HERO_BG,
+    backgroundColor: BRAND_HERO.bg,
     overflow: "hidden",
     borderBottomLeftRadius: 36,
     borderBottomRightRadius: 36,

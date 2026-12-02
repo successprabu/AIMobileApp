@@ -11,6 +11,7 @@ import { AutoSaveProvider } from "./src/context/AutoSaveContext";
 import RootNavigator from "./src/navigation/RootNavigator";
 import { AppLockProvider } from "./src/context/AppLockContext";
 import AppServices from "./src/AppServices";
+import { WelcomeCurtainHost } from "./src/components/ui/WelcomeCurtain";
 
 function AppInner() {
   const { paperTheme, mode } = useThemeContext();
@@ -22,6 +23,7 @@ function AppInner() {
         <PaperProvider theme={paperTheme}>
           <AppLockProvider>
             <RootNavigator />
+            <WelcomeCurtainHost />
             <AppServices />
           </AppLockProvider>
           <StatusBar style={mode === "dark" ? "light" : "dark"} />

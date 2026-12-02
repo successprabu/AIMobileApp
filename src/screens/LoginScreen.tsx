@@ -24,7 +24,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LOGIN_API, LOGIN_USER_ACCOUNT_CHECK_API } from "../api/endpoints";
 import { useAuth } from "../context/AuthContext";
 import { useSchoolAuth } from "../context/SchoolAuthContext";
-import { schoolError, schoolForgotPassword, schoolLogin, type SchoolSession } from "../api/school";
+import { schoolError, schoolForgotPassword, schoolLogin } from "../api/school";
 import { useAppTheme } from "../hooks/useAppTheme";
 import { useKeyboardAwareScroll } from "../hooks/useKeyboardAwareScroll";
 import type { AuthUser } from "../types/auth";
@@ -32,7 +32,8 @@ import type { AuthStackParamList } from "./RegistrationScreen";
 import { APP_DISPLAY_NAME } from "../theme/themes";
 import Sheet from "../components/ui/Sheet";
 import { AuthCard, AuthHero, Notice, PillButton, Rise } from "../components/ui/AuthUi";
-import { SuccessBurst } from "../components/ui/Motion";
+import { showWelcome } from "../components/ui/WelcomeCurtain";
+import { PRODUCTS, product, type ProductId } from "../constants/products";
 
 // Each product has its own sign-up (same choices as the website).
 const SCHOOL_SIGN_UP = "https://myschool-d5f9fueuajgvdkaj.westus3-01.azurewebsites.net/register-school";
@@ -44,7 +45,9 @@ const SIGN_UPS = [
 ] as const;
 
 const LOGIN_TAB_KEY = "loginTab";
-const SCHOOL_GREEN = "#059669";
+const SCHOOL_GREEN = product("school").color;
+/** Sign-up choice for each sign-in tab. */
+const SIGN_UP_OF: Record<ProductId, (typeof SIGN_UPS)[number]["id"]> = { digimoi: "moitech", mahal: "mahal", construction: "construction", school: "school" };
 
 type UserTypeOption = { userType: string; userTypeDescription: string };
 
@@ -90,35 +93,62 @@ export default function LoginScreen() {
   const [loading, setLoading] = useState(false);
   const [checkingUser, setCheckingUser] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
-  /** Logins that worked: MySuccess (DigiMoi / Mahal) and/or School. Opened after the welcome animation. */
-  const [welcome, setWelcome] = useState<{ ms?: AuthUser; sc?: SchoolSession } | null>(null);
-  /** The mobile number last checked for a DigiMoi / Mahal account. */
+  /** The mobile number last checked, and every MySuccess account it has (DigiMoi, Mahal, Construction). */
   const checkedFor = useRef("");
-  /** The welcome animation opens the account once, even if it reports "done" twice. */
-  const opened = useRef(false);
+  const [accounts, setAccounts] = useState<UserTypeOption[] | null>(null);
   const { schoolSignIn, setActiveApp } = useSchoolAuth();
-  /** false when the MySuccess check found no account for this mobile number (it may still be a school login). */
-  const [msKnown, setMsKnown] = useState<boolean | null>(null);
   const isMobile = (u: string) => /^\d+$/.test(u.trim());
 
-  /** Which login: DigiMoi / Mahal (mobile number) or School (username or parent mobile). Remembered on the phone. */
-  const [tab, setTab] = useState<"mysuccess" | "school">("mysuccess");
+  /**
+   * Which app to sign in to: DigiMoi, Mahal, Construction (MySuccess, mobile number) or School (its own server).
+   * One mobile number can have an account in each; the tab decides which one opens. Remembered on the phone.
+   */
+  const [tab, setTab] = useState<ProductId>("digimoi");
   useEffect(() => {
     void AsyncStorage.getItem(LOGIN_TAB_KEY).then((v) => {
-      if (v === "school" || v === "mysuccess") setTab(v);
+      if (v === "mysuccess") setTab("digimoi"); // saved by older versions
+      else if (PRODUCTS.some((p) => p.id === v)) setTab(v as ProductId);
     });
   }, []);
-  const pickTab = (next: "mysuccess" | "school") => {
+  const pickTab = (next: ProductId) => {
     if (next === tab) return;
     setTab(next);
     setLoginError("");
-    setUserTypes([]);
-    setMsKnown(null);
-    checkedFor.current = "";
     void AsyncStorage.setItem(LOGIN_TAB_KEY, next);
   };
   const isSchool = tab === "school";
-  const tint = isSchool ? SCHOOL_GREEN : c.primary;
+  const prod = product(tab);
+  /** DigiMoi and Mahal follow the app theme (pink by default); Construction is orange, School green. */
+  const tint = tab === "digimoi" || tab === "mahal" ? c.primary : prod.color;
+  const productNames = (types: string[]) =>
+    PRODUCTS.filter((p) => p.id !== "school" && p.userTypes.some((u) => types.includes(u) && u !== "SU")).map((p) => p.label);
+
+  /** This number's accounts in the chosen app; picks the first, and says plainly when there is none. */
+  useEffect(() => {
+    if (isSchool || accounts === null) {
+      setUserTypes([]);
+      return;
+    }
+    const here = accounts.filter((a) => prod.userTypes.includes(a.userType));
+    setUserTypes(here.length > 1 ? here : []);
+    if (here.length) {
+      setUserType(here[0].userType);
+      setUserTypeDescription(here[0].userTypeDescription);
+      setLoginError("");
+    } else if (accounts.length) {
+      const elsewhere = productNames(accounts.map((a) => a.userType));
+      setLoginError(
+        t("no_account_in_product", {
+          defaultValue: "This number has no {{app}} account. It has: {{others}}. Tap that app above, or create a {{app}} account below.",
+          app: prod.label,
+          others: elsewhere.join(", "),
+        })
+      );
+    } else {
+      setLoginError(t("no_account_for_number", { defaultValue: "No account for this number. Check the number, or create an account below." }));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [accounts, tab]);
   /** School usernames: phone keyboards add spaces after "." and capitals; take them out. */
   const cleanSchoolUser = (u: string) => u.replace(/\s+/g, "").toLowerCase();
 
@@ -149,21 +179,17 @@ export default function LoginScreen() {
       return t("mobile_invalid_mobile", { defaultValue: "Please enter a valid mobile number." });
     }
     if (p.length < 6 || p.length > 64) {
-      return t("mobile_invalid_password", {
-        defaultValue: "Password must be between 6 and 64 characters.",
-      });
+      return t("login_password_length", { defaultValue: "Enter your password (6 to 64 characters)." });
     }
     return null;
   };
 
-  const handleUsernameBlur = async () => {
-    if (!username.trim()) return;
-    if (isSchool || !isMobile(username)) return; // School tab: no MySuccess account check
-    // Same number as last time: nothing to check again (re-checking made the screen flicker).
+  /** Looks up which MySuccess accounts this number has (once per number). null when it could not be checked. */
+  const checkAccounts = async (): Promise<UserTypeOption[] | null> => {
     const key = username.trim();
-    if (checkedFor.current === key) return;
+    // Same number as last time: nothing to check again (re-checking made the screen flicker).
+    if (checkedFor.current === key && accounts !== null) return accounts;
     checkedFor.current = key;
-    setMsKnown(null);
     setLoginError("");
     setCheckingUser(true);
     try {
@@ -187,30 +213,29 @@ export default function LoginScreen() {
           };
         });
 
-        setMsKnown(true);
-        if (options.length === 1) {
-          setUserType(options[0].userType);
-          setUserTypeDescription(options[0].userTypeDescription);
-          setUserTypes([]);
-        } else {
-          setUserTypes(options);
-          setUserType(options[0].userType);
-          setUserTypeDescription(options[0].userTypeDescription);
-        }
-      } else {
-        setMsKnown(false);
-        setUserTypes([]);
-        setLoginError(t("no_user_found_try_school", { defaultValue: "No DigiMoi / Mahal account for this number. School parent? Use the School tab." }));
+        setAccounts(options);
+        return options;
       }
+      setAccounts([]);
+      return [];
     } catch {
+      checkedFor.current = "";
+      setAccounts(null);
       setLoginError(t("an_error_occurred"));
-      setUserTypes([]);
+      return null;
     } finally {
       setCheckingUser(false);
     }
   };
 
+  const handleUsernameBlur = async () => {
+    if (!username.trim()) return;
+    if (isSchool || !isMobile(username)) return; // School tab: no MySuccess account check
+    await checkAccounts();
+  };
+
   const userLogin = async () => {
+    Keyboard.dismiss();
     setLoginError("");
     const validationError = validateLoginInput(username, password);
     if (validationError) {
@@ -225,20 +250,31 @@ export default function LoginScreen() {
         try {
           const session = await schoolLogin(cleanSchoolUser(username), password);
           await setActiveApp("school");
-          setWelcome({ sc: session });
+          openWelcome(session.user.name, () => schoolSignIn(session));
         } catch (e) {
           setLoginError(schoolError(e, t("wrong_username_or_password", { defaultValue: "Wrong username or password. Please check and try again." })));
         }
         return;
       }
-      // DigiMoi / Mahal (MySuccess API), as before.
-      const response = await axios.post(LOGIN_API, { username: username.trim(), password, userType, userTypeDescription });
+      // DigiMoi / Mahal / Construction (MySuccess API): sign in to this number's account in the chosen app.
+      const found = await checkAccounts();
+      if (found === null) return;
+      const here = found.filter((a) => prod.userTypes.includes(a.userType));
+      if (here.length === 0) return; // the message is already shown
+      const pick = here.find((a) => a.userType === userType) ?? here[0];
+      const response = await axios.post(LOGIN_API, {
+        username: username.trim(),
+        password,
+        userType: pick.userType,
+        userTypeDescription: pick.userTypeDescription,
+      });
       const data = response.data as { result?: boolean; data?: AuthUser; message?: string };
       if (data.result && data.data?.token) {
         const decoded = jwtDecode<{ exp?: number }>(data.data.token);
         if (decoded.exp == null || decoded.exp > Date.now() / 1000) {
           await setActiveApp("mysuccess");
-          setWelcome({ ms: data.data });
+          const u = data.data;
+          openWelcome(String(u.name ?? ""), () => signIn(u));
         } else {
           setLoginError(t("session_expired", { defaultValue: "Session expired. Please try again." }));
         }
@@ -252,6 +288,14 @@ export default function LoginScreen() {
       setLoading(false);
     }
   };
+
+  /** "Welcome, name!" over the whole app; the app opens under it, then it fades (no blink). */
+  const openWelcome = (name: string, open: () => void | Promise<void>) =>
+    showWelcome({
+      title: t("signed_in_welcome", { defaultValue: "Welcome, {{name}}!", name }).replace(/,\s*!$/, "!"),
+      subtitle: t("signing_you_in", { defaultValue: "Opening your account…" }),
+      open,
+    });
 
   const keyboardVerticalOffset = Platform.OS === "ios" ? insets.top : 0;
   const clearNotes = () => {
@@ -281,31 +325,31 @@ export default function LoginScreen() {
               paddingTop={insets.top}
               art="success"
               title={APP_DISPLAY_NAME}
-              subtitle={
-                isSchool
-                  ? t("school_login_tagline", { defaultValue: "School ERP & Parent Portal — attendance, fees, homework" })
-                  : t("mobile_login_marriage_tagline", { defaultValue: "Marriage & event accounts — receipts, expenses & gifts" })
-              }
+              palette={prod.hero}
+              icons={prod.heroIcons}
+              subtitle={t(prod.taglineKey, { defaultValue: prod.tagline })}
             />
 
             <AuthCard>
+              <Text style={styles.pickLabel}>{t("choose_app", { defaultValue: "Sign in to" })}</Text>
               <View style={[styles.tabs, { backgroundColor: c.chipBg }]} accessibilityRole="tablist">
-                {([
-                  { id: "mysuccess", label: "DigiMoi / Mahal", icon: "hand-heart-outline" },
-                  { id: "school", label: "School", icon: "school-outline" },
-                ] as const).map((o) => {
+                {PRODUCTS.map((o) => {
                   const on = tab === o.id;
-                  const color = o.id === "school" ? SCHOOL_GREEN : c.primary;
+                  const color = o.id === "digimoi" || o.id === "mahal" ? c.primary : o.color;
                   return (
                     <Pressable
                       key={o.id}
                       onPress={() => pickTab(o.id)}
                       accessibilityRole="tab"
                       accessibilityState={{ selected: on }}
-                      style={[styles.tab, on && { backgroundColor: c.surface, shadowColor: color, elevation: 2 }]}
+                      accessibilityLabel={o.label}
+                      style={[styles.tab, on && { backgroundColor: c.surface, shadowColor: color, elevation: 2, borderColor: color }]}
                     >
-                      <MaterialCommunityIcons name={o.icon} size={18} color={on ? color : c.textMuted} />
-                      <Text style={{ color: on ? color : c.textMuted, fontWeight: "800" }}>{o.label}</Text>
+                      <MaterialCommunityIcons name={o.icon} size={22} color={on ? color : c.textMuted} />
+                      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}
+                        style={{ color: on ? color : c.textMuted, fontWeight: on ? "900" : "700", fontSize: 12 }}>
+                        {t(`product_${o.id}`, { defaultValue: o.label })}
+                      </Text>
                     </Pressable>
                   );
                 })}
@@ -314,7 +358,7 @@ export default function LoginScreen() {
               <Text style={styles.cardSub}>
                 {isSchool
                   ? t("school_login_subtitle", { defaultValue: "Staff: your username (e.g. myschool.admin) · Parents: your mobile number" })
-                  : t("mobile_login_subtitle", { defaultValue: "Sign in with your mobile number" })}
+                  : t("product_login_subtitle", { defaultValue: "Sign in to {{app}} with your mobile number", app: t(`product_${tab}`, { defaultValue: prod.label }) })}
               </Text>
 
               {sessionEnded && !loginError ? (
@@ -327,7 +371,7 @@ export default function LoginScreen() {
                   label={isSchool ? t("school_username", { defaultValue: "Username or parent mobile number" }) : t("mobile_number")}
                   mode="outlined"
                   value={username}
-                  onChangeText={(v) => { setUsername(v); clearNotes(); }}
+                  onChangeText={(v) => { setUsername(v); clearNotes(); if (accounts !== null && v.trim() !== checkedFor.current) setAccounts(null); }}
                   onEndEditing={handleUsernameBlur}
                   onFocus={() => onFieldFocus("username")}
                   placeholder={isSchool ? "myschool.admin" : t("enter_mobile_number")}
@@ -343,7 +387,7 @@ export default function LoginScreen() {
                   textColor={c.text}
                   left={<TextInput.Icon icon={isSchool ? "account-circle-outline" : "cellphone"} color={(f) => (f ? tint : c.textMuted)} />}
                   // Always the same slot (spinner or nothing), so the box keeps its size while the number is checked.
-                  right={<TextInput.Icon icon={() => (checkingUser ? <ActivityIndicator size="small" color={c.primary} /> : <View style={{ width: 20 }} />)} disabled />}
+                  right={<TextInput.Icon icon={() => (checkingUser ? <ActivityIndicator size="small" color={tint} /> : <View style={{ width: 20 }} />)} disabled />}
                   returnKeyType="next"
                 />
               </View>
@@ -361,9 +405,9 @@ export default function LoginScreen() {
                   style={styles.field}
                   outlineStyle={styles.outline}
                   outlineColor={c.border}
-                  activeOutlineColor={c.primary}
+                  activeOutlineColor={tint}
                   textColor={c.text}
-                  left={<TextInput.Icon icon="lock-outline" color={(f) => (f ? c.primary : c.textMuted)} />}
+                  left={<TextInput.Icon icon="lock-outline" color={(f) => (f ? tint : c.textMuted)} />}
                   right={
                     <TextInput.Icon
                       icon={showPassword ? "eye-off" : "eye"}
@@ -438,19 +482,6 @@ export default function LoginScreen() {
           </ScrollView>
         </View>
       </TouchableWithoutFeedback>
-      {welcome ? (
-        <SuccessBurst
-          title={t("signed_in_welcome", { defaultValue: "Welcome, {{name}}!", name: welcome.ms?.name ?? welcome.sc?.user.name ?? "" }).replace(/,\s*!$/, "!")}
-          subtitle={t("signing_you_in", { defaultValue: "Opening your account…" })}
-          onDone={() => {
-            if (opened.current) return;
-            opened.current = true;
-            // Both open the app at once and save the sign-in in the background (no wait after "Welcome").
-            if (welcome.sc) void schoolSignIn(welcome.sc);
-            if (welcome.ms) void signIn(welcome.ms);
-          }}
-        />
-      ) : null}
       <Sheet visible={schoolForgot} title={t("forgot_password")} onClose={() => setSchoolForgot(false)}>
         <Text style={{ color: c.textMuted, marginBottom: 12 }}>
           {t("school_forgot_help", { defaultValue: "Staff: enter your username. We email a link to set a new password. Parents: please ask the school office; it resets your password to your mobile number." })}
@@ -477,7 +508,7 @@ export default function LoginScreen() {
         />
       </Sheet>
       <Sheet visible={chooseSignUp} title={t("sign_up_for", { defaultValue: "Sign up for" })} onClose={() => setChooseSignUp(false)}>
-        {SIGN_UPS.map((s, i) => (
+        {[...SIGN_UPS].sort((a, b) => Number(b.id === SIGN_UP_OF[tab]) - Number(a.id === SIGN_UP_OF[tab])).map((s, i) => (
           <Rise key={s.id} delay={i * 90}>
             <Pressable
               onPress={() => startSignUp(s.id)}
@@ -504,8 +535,12 @@ export default function LoginScreen() {
 
 function makeStyles(c: ReturnType<typeof useAppTheme>["theme"]["colors"]) {
   return StyleSheet.create({
-    tabs: { flexDirection: "row", borderRadius: 14, padding: 4, marginBottom: 16, gap: 4 },
-    tab: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, paddingVertical: 10, borderRadius: 11, shadowOpacity: 0.15, shadowRadius: 6, shadowOffset: { width: 0, height: 2 } },
+    pickLabel: { color: c.textMuted, fontSize: 12, fontWeight: "700", marginBottom: 6, letterSpacing: 0.3 },
+    tabs: { flexDirection: "row", borderRadius: 16, padding: 4, marginBottom: 16, gap: 4 },
+    tab: {
+      flex: 1, alignItems: "center", justifyContent: "center", gap: 2, paddingVertical: 8, paddingHorizontal: 2, minHeight: 58,
+      borderRadius: 12, borderWidth: 1.5, borderColor: "transparent", shadowOpacity: 0.15, shadowRadius: 6, shadowOffset: { width: 0, height: 2 },
+    },
     flex: { flex: 1, backgroundColor: c.background },
     scroll: { flexGrow: 1 },
     cardTitle: { fontSize: 22, fontWeight: "900", color: c.text },
