@@ -21,6 +21,20 @@ import { useThemedInputProps } from "../hooks/useThemedInputProps";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AuthCard, AuthHero, PillButton, PopCheck, Rise, StepBar } from "../components/ui/AuthUi";
+import { product as productInfo } from "../constants/products";
+
+/** Same rules as the server (PasswordHash.Problem), so the reason shows before sending. */
+const EASY = ["12345678", "123456789", "1234567890", "87654321", "11111111", "00000000", "12341234", "11223344", "password", "password1",
+  "password@123", "passw0rd", "qwerty123", "qwertyui", "abcd1234", "abc12345", "iloveyou", "welcome1", "welcome@123", "admin123", "admin@123",
+  "india123", "india@123", "letmein1", "mysuccess", "moitech1", "digimoi1", "88888888", "99999999", "12121212", "123123123", "1q2w3e4r"];
+function passwordProblem(pw: string, phone: string): { key: string; text: string } | null {
+  if (!pw || pw.length < 8) return { key: "password_too_short", text: "The password needs at least 8 characters." };
+  if (pw.length > 64) return { key: "password_too_long", text: "The password is too long (64 characters at most)." };
+  if (pw.trim() !== pw) return { key: "password_space", text: "The password cannot start or end with a space." };
+  if (EASY.includes(pw.toLowerCase()) || new Set(pw).size <= 2) return { key: "password_too_easy", text: "This password is too easy to guess. Choose a different one." };
+  if (phone && pw.includes(phone)) return { key: "password_has_mobile", text: "Do not use your mobile number as the password." };
+  return null;
+}
 import { SuccessBurst } from "../components/ui/Motion";
 import {
   checkMobileAvailable,
@@ -169,10 +183,11 @@ export default function RegistrationScreen({ navigation, route }: Props) {
   const handleRegister = async () => {
     const err: Record<string, string> = {};
     if (!form.name.trim()) err.name = t("validation_name");
-    if (!/^\d{10}$/.test(form.primary_phone)) err.primary_phone = t("mobile_invalid_mobile");
+    if (!/^\d{10}$/.test(form.primary_phone)) err.primary_phone = t("mobile_invalid_mobile", { defaultValue: "Please enter a valid 10 digit mobile number." });
     if (!/^\d{6}$/.test(form.otp)) err.otp = t("mobile_invalid_otp", { defaultValue: "Enter 6-digit OTP." });
     if (!otpVerified) err.otp = t("verifyOTP");
-    if (!form.password || form.password.length < 8) err.password = t("mobile_invalid_password");
+    const pwProblem = passwordProblem(form.password, form.primary_phone);
+    if (pwProblem) err.password = t(pwProblem.key, { defaultValue: pwProblem.text });
     if (confirmPassword !== form.password) {
       err.confirmPassword = t("mobile_password_mismatch", {
         defaultValue: "Passwords do not match.",
@@ -212,6 +227,8 @@ export default function RegistrationScreen({ navigation, route }: Props) {
         <AuthHero
           compact
           art={construction ? "construction" : mahal ? "mahal" : "moitech"}
+          palette={productInfo(construction ? "construction" : mahal ? "mahal" : "digimoi").hero}
+          icons={productInfo(construction ? "construction" : mahal ? "mahal" : "digimoi").heroIcons}
           paddingTop={insets.top}
           onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate("Login"))}
           badge={product}
@@ -337,7 +354,11 @@ export default function RegistrationScreen({ navigation, route }: Props) {
             right={<TextInput.Icon icon={showPassword ? "eye-off" : "eye"} onPress={() => setShowPassword((x) => !x)} forceTextInputFocus={false} />}
             style={fieldStyle}
           />
-          {errors.password ? <Text style={styles.err}>{errors.password}</Text> : null}
+          {errors.password ? (
+            <Text style={styles.err}>{errors.password}</Text>
+          ) : (
+            <Text style={styles.hint}>{t("password_rules", { defaultValue: "At least 8 characters. Not your mobile number, not 12345678." })}</Text>
+          )}
           <TextInput
             {...inputTheme}
             label={t("confirm_password")}
