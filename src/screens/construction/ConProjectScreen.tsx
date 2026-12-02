@@ -1,6 +1,6 @@
 import React, { useCallback, useLayoutEffect, useState } from "react";
 import { ActivityIndicator, RefreshControl, ScrollView, View } from "react-native";
-import { IconButton, ProgressBar, Snackbar, Text } from "react-native-paper";
+import { Button, IconButton, ProgressBar, Snackbar, Text } from "react-native-paper";
 import { useFocusEffect } from "@react-navigation/native";
 import type { MainStackProps } from "../../navigation/types";
 import { useAppTheme } from "../../hooks/useAppTheme";
@@ -113,6 +113,28 @@ export default function ConProjectScreen({ navigation, route }: MainStackProps<"
                 </View>
               </>
             )}
+
+            <SectionTitle icon="account-group-outline" text={`👷 ${tx("Site team")}`} />
+            <Card>
+              {d.team.length === 0 ? (
+                <Text style={{ color: c.textMuted }}>{tx("No supervisor or engineer on this site yet.")}</Text>
+              ) : (
+                d.team.map((m) => (
+                  <View key={m.id} style={[styles.row, { borderColor: c.border }]}>
+                    <Text style={{ fontSize: 22 }}>{m.role === "Engineer" ? "👷‍♂️" : "🦺"}</Text>
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ color: c.text, fontWeight: "700" }}>{m.name}</Text>
+                      <Text style={{ color: c.textMuted, fontSize: 12 }}>{tx(m.role)}{m.phone ? ` · ${m.phone}` : ""}</Text>
+                    </View>
+                  </View>
+                ))
+              )}
+              {d.isAdmin && (
+                <Button mode="text" icon="account-edit-outline" onPress={() => navigation.navigate("ConProjectForm", { projectId })} style={{ alignSelf: "flex-start", marginTop: 4 }}>
+                  {tx("Change site team")}
+                </Button>
+              )}
+            </Card>
 
             <SectionTitle icon="alert-outline" text={tx("Needs attention")} color={CON.red} />
             <Card>

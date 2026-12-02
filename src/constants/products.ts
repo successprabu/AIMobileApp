@@ -47,8 +47,9 @@ export const PRODUCTS: Product[] = [
     id: "mahal",
     label: "Mahal",
     icon: "office-building-outline",
-    color: "#c2185b",
-    hero: PINK,
+    // Wedding maroon with gold.
+    color: "#991b1b",
+    hero: { bg: "#7f1d1d", deep: "#450a0a", glow: "#d4a017" },
     heroIcons: ["calendar-check", "silverware-fork-knife", "party-popper", "flower-tulip-outline", "cash-multiple", "account-group-outline"],
     tagline: "Marriage hall bookings — calendar, payments & staff",
     taglineKey: "login_tagline_mahal",

@@ -1,7 +1,7 @@
 import React, { useRef } from "react";
 import { Animated, Pressable, StyleSheet, View } from "react-native";
 import { Text } from "react-native-paper";
-import { CommonActions, useNavigation } from "@react-navigation/native";
+import { CommonActions, useNavigation, useNavigationState } from "@react-navigation/native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "../context/AuthContext";
@@ -83,17 +83,28 @@ export default function AppBottomBar() {
   const { user } = useAuth();
   const active = useActiveMainScreen();
   const navigation = useNavigation();
+  /** The Home stack's own state (its key and screens), to reset only that stack. */
+  const homeStack = useNavigationState((st) => st.routes.find((r) => r.name === "Home")?.state as
+    | { key?: string; routes: { key?: string; name: string; params?: object }[] }
+    | undefined);
   const tabs = tabsFor(user?.userType ?? "", tx);
   if (tabs.length < 2) return null;
   const bg = theme.colors.header;
-  /** Tabs swap places with Home underneath, so screens never pile up and Back goes Home. */
-  const open = (screen: keyof MainStackParamList) =>
-    navigation.dispatch(
-      CommonActions.reset({
-        index: 0,
-        routes: [{ name: "Home", state: { index: screen === "Dashboard" ? 0 : 1, routes: screen === "Dashboard" ? [{ name: "Dashboard" }] : [{ name: "Dashboard" }, { name: screen }] } }],
-      }),
-    );
+  /**
+   * Tabs swap places with Home underneath, so screens never pile up and Back goes Home.
+   * Only the inner stack is reset (keeping the Home screen as it is): resetting the whole app made the header,
+   * the bar and Home draw again on every tap, which showed as a blink.
+   */
+  const open = (screen: keyof MainStackParamList) => {
+    const stack = homeStack;
+    if (!stack?.key) {
+      (navigation as unknown as { navigate: (n: string, p: object) => void }).navigate("Home", { screen });
+      return;
+    }
+    const home = stack.routes.find((r) => r.name === "Dashboard") ?? { name: "Dashboard" };
+    const routes = screen === "Dashboard" ? [home] : [home, stack.routes.find((r) => r.name === screen) ?? { name: screen }];
+    navigation.dispatch({ ...CommonActions.reset({ index: routes.length - 1, routes } as never), target: stack.key });
+  };
 
   return (
     <View style={[styles.bar, { backgroundColor: bg, paddingBottom: Math.max(insets.bottom, 8) }]}>

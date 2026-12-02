@@ -112,3 +112,39 @@ export const darkTheme: AppTheme = {
 };
 
 export const APP_DISPLAY_NAME = "My Success";
+
+/** Product colours inside the app: DigiMoi keeps the brand pink; Mahal and Construction have their own. */
+export type Accent = "mahal" | "construction";
+
+const ACCENTS: Record<Accent, { main: string; dark: string; deep: string; light: string; soft: string; chip: string; border: string }> = {
+  // Mahal: deep wedding maroon (with gold in the sign-in screen).
+  mahal: { main: "#991b1b", dark: "#7f1d1d", deep: "#450a0a", light: "#f87171", soft: "#fee2e2", chip: "#f8ecec", border: "#ead9d9" },
+  // Construction: safety orange.
+  construction: { main: "#c2410c", dark: "#9a3412", deep: "#7c2d12", light: "#fb923c", soft: "#ffedd5", chip: "#fbf0e8", border: "#eee0d6" },
+};
+
+/** The theme with a product's colours in place of the brand pink (headers, drawer, buttons, chips). */
+export function withAccent(t: AppTheme, accent: Accent | null): AppTheme {
+  if (!accent) return t;
+  const a = ACCENTS[accent];
+  const dark = t.mode === "dark";
+  return {
+    ...t,
+    colors: {
+      ...t.colors,
+      primary: dark ? a.light : a.main,
+      primaryMuted: dark ? `${a.light}38` : `${a.main}1f`,
+      secondary: dark ? a.main : a.dark,
+      header: a.main,
+      drawerHeader: dark ? a.dark : a.main,
+      drawerHeaderAlt: dark ? a.deep : a.dark,
+      chipBg: dark ? t.colors.chipBg : a.chip,
+      chipSelected: dark ? a.light : a.main,
+      marriageAccent: dark ? a.light : a.main,
+      marriageSoft: dark ? `${a.main}59` : a.soft,
+      footerBg: dark ? a.dark : a.main,
+      footerBorder: dark ? a.deep : a.dark,
+      border: dark ? t.colors.border : a.border,
+    },
+  };
+}
