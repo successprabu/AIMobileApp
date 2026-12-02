@@ -7,6 +7,11 @@ export type FunctionFormData = {
   funPersionNames: string;
   remarks: string;
   funMessage: string;
+  /** Kept as they are when editing on the phone (set on the website). */
+  upiId?: string | null;
+  upiName?: string | null;
+  /** "Bride side|Groom side" when two sides collect moi separately; "" = one counter. */
+  sideNames?: string | null;
   createdBy: string;
   createdDt: string;
   updatedBy: string;
@@ -23,6 +28,9 @@ export type FunctionRecord = {
   funPersionNames: string;
   remarks?: string;
   funMessage?: string;
+  upiId?: string | null;
+  upiName?: string | null;
+  sideNames?: string | null;
   createdBy?: string;
   createdDt?: string;
   updatedBy?: string;

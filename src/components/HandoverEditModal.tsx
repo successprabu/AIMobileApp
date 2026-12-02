@@ -7,6 +7,7 @@ import { useAppTheme } from "../hooks/useAppTheme";
 import { useThemedInputProps } from "../hooks/useThemedInputProps";
 import { useVoiceInput } from "../hooks/useVoiceInput";
 import type { HandoverForm, HandoverListRow, HandoverSavePayload } from "../types/handover";
+import { CashCount, countTotal, notesJson, type Notes } from "./moitech/FunctionDay";
 
 type Props = {
   visible: boolean;
@@ -66,10 +67,12 @@ export default function HandoverEditModal({
     buildInitialForm(row, customerId, functionId, userId)
   );
   const [saving, setSaving] = useState(false);
+  const [notes, setNotes] = useState<Notes>({});
 
   useEffect(() => {
     if (visible) {
       setForm(buildInitialForm(row, customerId, functionId, userId));
+      setNotes({});
     }
   }, [visible, row, customerId, functionId, userId]);
 
@@ -108,6 +111,7 @@ export default function HandoverEditModal({
       const ok = await onSave({
         ...rest,
         handoverBy: Number(row.userId),
+        cashCount: notesJson(notes),
       });
       if (ok) onDismiss();
     } finally {
@@ -141,8 +145,17 @@ export default function HandoverEditModal({
               value={String(form.totalRcdAmount)}
               disabled
             />
+            <CashCount
+              value={notes}
+              expected={form.totalRcdAmount}
+              onChange={(n) => {
+                setNotes(n);
+                const counted = countTotal(n);
+                if (counted > 0) updateField("handoverAmount", counted);
+              }}
+            />
             {row ? (
-              <Text variant="bodySmall" style={{ opacity: 0.7, marginTop: -4, marginBottom: 8 }}>
+              <Text variant="bodySmall" style={{ opacity: 0.7, marginTop: 8, marginBottom: 8 }}>
                 {`${t("receipt")} ₹${row.receipt ?? 0} − ${t("expenses")} ₹${row.expense ?? 0}${row.others ? ` + ${t("others")} ₹${row.others}` : ""}`}
               </Text>
             ) : null}

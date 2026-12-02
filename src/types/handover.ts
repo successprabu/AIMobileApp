@@ -37,6 +37,8 @@ export type HandoverForm = {
   updatedDt: string;
   isActive: boolean;
   status: number;
+  /** Notes counted, as JSON: {"500":40,"coins":120}. */
+  cashCount?: string;
 };
 
 export type HandoverSavePayload = Omit<HandoverForm, "handoverBy"> & {

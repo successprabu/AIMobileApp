@@ -17,6 +17,7 @@ import { PATHS } from "../api/endpoints";
 import ActivityOverview from "../components/dashboard/ActivityOverview";
 import DashboardBalanceCard from "../components/dashboard/DashboardBalanceCard";
 import DashboardMetricGrid from "../components/dashboard/DashboardMetricGrid";
+import { OfflineStrip, SideTotals } from "../components/moitech/FunctionDay";
 import WelcomeBanner from "../components/ui/WelcomeBanner";
 import { Rise } from "../components/ui/AuthUi";
 import StatCard from "../components/dashboard/StatCard";
@@ -226,6 +227,11 @@ function MoitechDashboardScreen() {
                   onPress={() => go("ExpensesList")}
                 />
               </DashboardMetricGrid>
+
+              <View style={{ marginTop: 12 }}>
+                <OfflineStrip />
+                <SideTotals bySide={summary.bySide} />
+              </View>
 
               <Rise delay={420}>
                 <DashboardBalanceCard
