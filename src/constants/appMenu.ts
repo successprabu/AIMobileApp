@@ -7,7 +7,7 @@ export type MenuLeaf = {
   roles: string[];
 };
 
-const ALL = ["SU", "AU", "NU", "MU", "MS"];
+const ALL = ["SU", "AU", "NU", "MU", "MS", "CU", "CS"];
 const MOI = ["SU", "AU", "NU"];
 
 /** Grouped like the website: what you do every day first, then reports, setup and more. */
@@ -43,6 +43,17 @@ export const APP_MENU: { key: string; titleKey: string; accent: string; items: M
       { screen: "MahalReviews", titleKey: "mahalReviews", roles: ["MU", "MS"] },
       { screen: "MahalReports", titleKey: "mahalReports", roles: ["MU"] },
       { screen: "AddMoitechCustomer", titleKey: "addMoiTechCustomer", roles: ["MU"] },
+    ],
+  },
+  {
+    key: "construction",
+    titleKey: "Construction",
+    accent: "#ea580c",
+    items: [
+      { screen: "ConWorkers", titleKey: "Workers", roles: ["CU", "CS"] },
+      { screen: "ConReports", titleKey: "Daily reports", roles: ["CU", "CS"] },
+      { screen: "ConStaff", titleKey: "Site staff", roles: ["CU"] },
+      { screen: "ConProjectForm", titleKey: "New project", roles: ["CU"] },
     ],
   },
   {

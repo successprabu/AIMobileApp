@@ -35,12 +35,15 @@ import type {
 import { formatCount, formatInr } from "../utils/formatCurrency";
 import { useAppTheme } from "../hooks/useAppTheme";
 import MahalDashboardScreen from "./mahal/MahalDashboardScreen";
+import ConstructionHomeScreen from "./construction/ConstructionHomeScreen";
 
 const API_ROLES = ["SU", "AU", "NU"] as const;
 
-/** Mahal admins get the mahal dashboard; Moitech roles keep the receipts dashboard. */
+/** Mahal admins get the mahal dashboard, construction logins their sites; Moitech roles keep the receipts dashboard. */
 export default function RoleDashboardScreen() {
   const { user } = useAuth();
+  const type = (user as AuthUser | null)?.userType;
+  if (type === "CU" || type === "CS") return <ConstructionHomeScreen />;
   if ((user as AuthUser | null)?.userType === "MU" || (user as AuthUser | null)?.userType === "MS") return <MahalDashboardScreen />;
   return <MoitechDashboardScreen />;
 }

@@ -48,6 +48,19 @@ function tabsFor(role: string, tx: (s: string) => string): Tab[] {
         { screen: "MahalExpenses", label: tx("Expenses") },
         { screen: "MahalReviews", label: tx("Reviews") },
       ];
+    case "CU":
+      return [
+        { screen: "Dashboard", label: tx("Sites") },
+        { screen: "ConWorkers", label: tx("Workers") },
+        { screen: "ConReports", label: tx("Reports") },
+        { screen: "ConStaff", label: tx("Staff") },
+      ];
+    case "CS":
+      return [
+        { screen: "Dashboard", label: tx("Sites") },
+        { screen: "ConWorkers", label: tx("Workers") },
+        { screen: "ConReports", label: tx("Reports") },
+      ];
     case "SU":
       return [
         { screen: "Dashboard", label: tx("Home") },

@@ -56,6 +56,10 @@ export const screenIcon = (screen: keyof MainStackParamList) => SCREEN_ICON[scre
 /** Emoji and soft tile colour per screen (menu, dashboard tiles and bottom bar), same style as the School app. */
 export const SCREEN_EMOJI: Partial<Record<keyof MainStackParamList, { emoji: string; tint: string }>> = {
   Dashboard: { emoji: "🏠", tint: "#fce7f3" },
+  ConWorkers: { emoji: "👷", tint: "#ffedd5" },
+  ConReports: { emoji: "📒", tint: "#e0f2fe" },
+  ConStaff: { emoji: "🦺", tint: "#fef3c7" },
+  ConProjectForm: { emoji: "🏗️", tint: "#ffedd5" },
   ClientList: { emoji: "👥", tint: "#ede9fe" },
   RegisterClient: { emoji: "➕", tint: "#dcfce7" },
   Enquiries: { emoji: "📥", tint: "#e0f2fe" },

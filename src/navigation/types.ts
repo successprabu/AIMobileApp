@@ -49,6 +49,16 @@ export type MainStackParamList = {
   Partner: undefined;
   ChangePassword: undefined;
   History: { action?: string } | undefined;
+  // Construction (SiteFlow)
+  ConProject: { projectId: number; name?: string };
+  ConProjectForm: { projectId?: number } | undefined;
+  ConAttendance: { projectId: number; date?: string };
+  ConDailyReport: { projectId: number; date?: string };
+  ConMaterials: { projectId: number };
+  ConTasks: { projectId: number; kind?: "Task" | "Issue" };
+  ConWorkers: undefined;
+  ConStaff: undefined;
+  ConReports: { projectId?: number; status?: string } | undefined;
 };
 
 export type MainStackProps<T extends keyof MainStackParamList> =

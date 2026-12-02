@@ -42,6 +42,15 @@ import ClientListScreen from "../screens/admin/ClientListScreen";
 import RegisterClientScreen from "../screens/admin/RegisterClientScreen";
 import EnquiriesScreen from "../screens/admin/EnquiriesScreen";
 import MoitechRegScreen from "../screens/admin/MoitechRegScreen";
+import ConProjectScreen from "../screens/construction/ConProjectScreen";
+import ConProjectFormScreen from "../screens/construction/ConProjectFormScreen";
+import ConAttendanceScreen from "../screens/construction/ConAttendanceScreen";
+import ConDailyReportScreen from "../screens/construction/ConDailyReportScreen";
+import ConMaterialsScreen from "../screens/construction/ConMaterialsScreen";
+import ConTasksScreen from "../screens/construction/ConTasksScreen";
+import ConWorkersScreen from "../screens/construction/ConWorkersScreen";
+import ConStaffScreen from "../screens/construction/ConStaffScreen";
+import ConReportsScreen from "../screens/construction/ConReportsScreen";
 import AppHeader from "./AppHeader";
 import { useAppTheme } from "../hooks/useAppTheme";
 
@@ -107,6 +116,16 @@ export default function MainStackNavigator() {
       <Stack.Screen name="Partner" component={PartnerScreen} />
       <Stack.Screen name="ChangePassword" component={ChangePasswordScreen} />
       <Stack.Screen name="History" component={HistoryScreen} />
+      {/* Construction (SiteFlow) */}
+      <Stack.Screen name="ConProject" component={ConProjectScreen} />
+      <Stack.Screen name="ConProjectForm" component={ConProjectFormScreen} />
+      <Stack.Screen name="ConAttendance" component={ConAttendanceScreen} />
+      <Stack.Screen name="ConDailyReport" component={ConDailyReportScreen} />
+      <Stack.Screen name="ConMaterials" component={ConMaterialsScreen} />
+      <Stack.Screen name="ConTasks" component={ConTasksScreen} />
+      <Stack.Screen name="ConWorkers" component={ConWorkersScreen} />
+      <Stack.Screen name="ConStaff" component={ConStaffScreen} />
+      <Stack.Screen name="ConReports" component={ConReportsScreen} />
     </Stack.Navigator>
   );
 }

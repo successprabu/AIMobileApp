@@ -32,8 +32,8 @@ import {
 
 export type AuthStackParamList = {
   Login: undefined;
-  /** kind: "moitech" (default) or "mahal" (a mahal owner account). */
-  SignUp: { kind?: "moitech" | "mahal" } | undefined;
+  /** kind: "moitech" (default), "mahal" (a mahal owner account) or "construction" (a construction company admin). */
+  SignUp: { kind?: "moitech" | "mahal" | "construction" } | undefined;
   ForgotPassword: undefined;
 };
 
@@ -65,12 +65,18 @@ function emptyForm(): RegistrationForm {
 }
 
 export default function RegistrationScreen({ navigation, route }: Props) {
-  // Moitech (AU) or mahal owner (MU) account, chosen on the login screen.
+  // Moitech (AU), mahal owner (MU) or construction admin (CU) account, chosen on the login screen.
   const mahal = route.params?.kind === "mahal";
-  const userType = mahal ? "MU" : "AU";
+  const construction = route.params?.kind === "construction";
+  const userType = construction ? "CU" : mahal ? "MU" : "AU";
   // The coloured hero carries the title and a back arrow (the header is hidden in RootNavigator).
-  React.useEffect(() => navigation.setOptions({ title: mahal ? "Mahal Management sign up" : "DigiMoi sign up" }), [navigation, mahal]);
-  const product = mahal
+  React.useEffect(
+    () => navigation.setOptions({ title: construction ? "Construction sign up" : mahal ? "Mahal Management sign up" : "DigiMoi sign up" }),
+    [navigation, mahal, construction]
+  );
+  const product = construction
+    ? { label: "Construction", icon: "crane" as const, color: "#ea580c" }
+    : mahal
     ? { label: "Mahal Management", icon: "office-building-outline" as const, color: "#f59e0b" }
     : { label: "DigiMoi", icon: "hand-heart-outline" as const, color: "#6366f1" };
   const insets = useSafeAreaInsets();
@@ -205,12 +211,14 @@ export default function RegistrationScreen({ navigation, route }: Props) {
       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <AuthHero
           compact
-          art={mahal ? "mahal" : "moitech"}
+          art={construction ? "construction" : mahal ? "mahal" : "moitech"}
           paddingTop={insets.top}
           onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate("Login"))}
           badge={product}
           title={t("create_account", { defaultValue: "Create an account" })}
-          subtitle={mahal
+          subtitle={construction
+            ? t("signup_construction_sub", { defaultValue: "Run every site from your phone: attendance, materials, daily reports. 1 month free." })
+            : mahal
             ? t("signup_mahal_sub", { defaultValue: "Take hall bookings online. 1 month free." })
             : t("signup_moitech_sub", { defaultValue: "Record moi (gifts) at your function. 7 days free." })}
         />
