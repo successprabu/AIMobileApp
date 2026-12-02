@@ -29,8 +29,9 @@ export default function ContextualFooter() {
   const navigation = useNavigation<DrawerNavigationProp<RootDrawerParamList>>();
 
   const { user } = useAuth();
-  // Mahal admins don't record moi, so the receipt shortcuts are not for them.
-  const links = user?.userType === "MU" && activeScreen === "Dashboard" ? undefined : CONTEXTUAL_FOOTER_LINKS[activeScreen];
+  // Mahal and construction logins don't record moi, so the receipt shortcuts are not for them.
+  const noMoi = ["MU", "MS", "CU", "CS"].includes(user?.userType ?? "");
+  const links = noMoi && activeScreen === "Dashboard" ? undefined : CONTEXTUAL_FOOTER_LINKS[activeScreen];
   const styles = useMemo(() => makeStyles(), []);
 
   if (!links?.length) return null;
