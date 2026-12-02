@@ -21,7 +21,7 @@ import { useThemedInputProps } from "../hooks/useThemedInputProps";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AuthCard, AuthHero, PillButton, PopCheck, Rise, StepBar } from "../components/ui/AuthUi";
-import { product } from "../constants/products";
+import { product as productInfo } from "../constants/products";
 
 /** Same rules as the server (PasswordHash.Problem), so the reason shows before sending. */
 const EASY = ["12345678", "123456789", "1234567890", "87654321", "11111111", "00000000", "12341234", "11223344", "password", "password1",
@@ -227,8 +227,8 @@ export default function RegistrationScreen({ navigation, route }: Props) {
         <AuthHero
           compact
           art={construction ? "construction" : mahal ? "mahal" : "moitech"}
-          palette={product(construction ? "construction" : mahal ? "mahal" : "digimoi").hero}
-          icons={product(construction ? "construction" : mahal ? "mahal" : "digimoi").heroIcons}
+          palette={productInfo(construction ? "construction" : mahal ? "mahal" : "digimoi").hero}
+          icons={productInfo(construction ? "construction" : mahal ? "mahal" : "digimoi").heroIcons}
           paddingTop={insets.top}
           onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate("Login"))}
           badge={product}
@@ -474,7 +474,6 @@ function makeRegStyles(c: ReturnType<typeof useAppTheme>["theme"]["colors"]) {
     timerRow: { flexDirection: "row", alignItems: "center", gap: 4, marginBottom: 4 },
     timer: { color: c.textMuted },
     err: { color: c.danger, marginTop: -6, marginBottom: 8, marginLeft: 6, fontSize: 12 },
-    hint: { color: c.textMuted, marginTop: -6, marginBottom: 8, marginLeft: 6, fontSize: 12 },
     secondCard: { marginTop: 16 },
     locked: { opacity: 0.6 },
     toggleRow: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 14, backgroundColor: c.primaryMuted, marginTop: 4, marginBottom: 12 },
