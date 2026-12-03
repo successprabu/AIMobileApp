@@ -209,13 +209,13 @@ const writeCache = (key: string, data: unknown) => void AsyncStorage.setItem(key
  * GET that keeps the last answer on the phone and shows it when there is no network. When this exact page was
  * never loaded (a new day at the site), `fallback` builds a usable empty page from what the phone has.
  */
-async function cachedGet<T>(path: string, params?: Record<string, unknown>, fallback?: () => Promise<T | null>): Promise<CachedResult<T>> {
+async function cachedGet<T>(path: string, params?: Record<string, unknown>, fallback?: () => Promise<T | null>, checkServer = false): Promise<CachedResult<T>> {
   const key = cacheKey(path, params);
   const fromPhone = async (): Promise<CachedResult<T> | null> => {
     const copy = (await readCache<T>(key)) ?? (fallback ? await fallback() : null);
     return copy ? { ok: true, message: "Showing the last saved copy (no network).", data: copy, fromPhone: true } : null;
   };
-  if (likelyOffline()) {
+  if (!checkServer && likelyOffline()) {
     const copy = await fromPhone();
     if (copy) return copy;
   }
@@ -307,7 +307,14 @@ export const getMaterials = () =>
 export const getMaterialTxns = (projectId: number, materialId?: number) =>
   cachedGet<MaterialTxn[]>("MaterialTxns", { projectId, materialId }, async () => []);
 export const reverseMaterialTxn = (id: number, reason: string) => call<{ id: number }>("post", `${R}ReverseMaterialTxn`, { id, reason });
-export const getStock = (projectId: number) => cachedGet<StockRow[]>("Stock", { projectId }, async () => []);
+export const getStock = (projectId: number, checkServer = false) =>
+  cachedGet<StockRow[]>("Stock", { projectId }, async () => [], checkServer);
+
+/** Recheck with one request during the offline cooldown before loading the rest of the Materials screen. */
+export async function getMaterialsOverview(projectId: number, checkServer = false) {
+  const stockCheck = checkServer && likelyOffline() ? await getStock(projectId, true) : undefined;
+  return Promise.all([stockCheck ?? getStock(projectId), getMaterialTxns(projectId), getMaterials()]);
+}
 
 export const getTasks = (projectId: number, kind?: TaskKind, status?: string) =>
   cachedGet<ConTask[]>("Tasks", { projectId, kind, status }, async () => []);
