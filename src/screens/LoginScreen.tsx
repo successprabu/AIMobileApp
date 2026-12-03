@@ -323,7 +323,7 @@ export default function LoginScreen() {
           >
             <AuthHero
               paddingTop={insets.top}
-              art="success"
+              productId={tab}
               title={APP_DISPLAY_NAME}
               palette={prod.hero}
               icons={prod.heroIcons}
@@ -343,11 +343,15 @@ export default function LoginScreen() {
                       accessibilityRole="tab"
                       accessibilityState={{ selected: on }}
                       accessibilityLabel={o.label}
-                      style={[styles.tab, on && { backgroundColor: c.surface, shadowColor: color, elevation: 2, borderColor: color }]}
+                      style={({ pressed }) => [
+                        styles.tab,
+                        on && { backgroundColor: c.surface, borderColor: color },
+                        pressed && { opacity: 0.72 },
+                      ]}
                     >
                       <MaterialCommunityIcons name={o.icon} size={22} color={on ? color : c.textMuted} />
                       <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}
-                        style={{ color: on ? color : c.textMuted, fontWeight: on ? "900" : "700", fontSize: 12 }}>
+                        style={{ color: on ? c.text : c.textMuted, fontWeight: on ? "900" : "700", fontSize: 12 }}>
                         {t(`product_${o.id}`, { defaultValue: o.label })}
                       </Text>
                     </Pressable>
@@ -539,7 +543,7 @@ function makeStyles(c: ReturnType<typeof useAppTheme>["theme"]["colors"]) {
     tabs: { flexDirection: "row", borderRadius: 16, padding: 4, marginBottom: 16, gap: 4 },
     tab: {
       flex: 1, alignItems: "center", justifyContent: "center", gap: 2, paddingVertical: 8, paddingHorizontal: 2, minHeight: 58,
-      borderRadius: 12, borderWidth: 1.5, borderColor: "transparent", shadowOpacity: 0.15, shadowRadius: 6, shadowOffset: { width: 0, height: 2 },
+      borderRadius: 12, borderWidth: 1.5, borderBottomWidth: 3, borderColor: "transparent",
     },
     flex: { flex: 1, backgroundColor: c.background },
     scroll: { flexGrow: 1 },

@@ -171,7 +171,7 @@ function MoitechDashboardScreen() {
         />
       }
     >
-      <WelcomeBanner label={t("welcome_back")} name={displayName} role={designation} />
+      <WelcomeBanner productId="digimoi" label={t("welcome_back")} name={displayName} role={designation} />
 
       {useDashboardApi ? (
         <>

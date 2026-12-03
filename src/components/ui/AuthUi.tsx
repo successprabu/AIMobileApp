@@ -13,7 +13,8 @@ import { Text } from "react-native-paper";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useAppTheme } from "../../hooks/useAppTheme";
 import { HeroArt, ND, useLoop, useMotionOn, type HeroArtKind } from "./Motion";
-import type { HeroPalette } from "../../constants/products";
+import type { HeroPalette, ProductId } from "../../constants/products";
+import ProductArtwork from "./ProductArtwork";
 
 
 type IconName = keyof typeof MaterialCommunityIcons.glyphMap;
@@ -119,6 +120,7 @@ export function AuthHero({
   paddingTop = 0,
   palette = BRAND_HERO,
   icons = HERO_ICONS,
+  productId,
 }: {
   title: string;
   subtitle?: string;
@@ -131,8 +133,9 @@ export function AuthHero({
   palette?: HeroPalette;
   /** Six small pictures floating in the hero. */
   icons?: IconName[];
+  productId?: ProductId;
 }) {
-  const on = useMotionOn();
+  const on = useMotionOn() && !productId;
   return (
     <View style={[styles.hero, { backgroundColor: palette.bg, paddingTop: paddingTop + (compact ? 10 : 22), paddingBottom: compact ? 54 : 66 }]}>
       <Blob on={on} size={260} color={palette.glow} top={-120} left={-80} duration={5200} />
@@ -149,8 +152,8 @@ export function AuthHero({
       ) : null}
 
       <View style={{ alignItems: "center" }}>
-        <HeroArt kind={art} size={compact ? 64 : 84} />
-        <Rise delay={220} style={{ alignItems: "center", marginTop: -14 }}>
+        {productId ? <ProductArtwork productId={productId} large /> : <HeroArt kind={art} size={compact ? 64 : 84} />}
+        <Rise delay={220} style={{ alignItems: "center", marginTop: productId ? 0 : -14 }}>
           {badge ? (
             <View style={[styles.badge, { backgroundColor: badge.color }]}>
               <MaterialCommunityIcons name={badge.icon} size={14} color="#fff" />

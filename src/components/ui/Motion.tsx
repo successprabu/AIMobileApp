@@ -13,9 +13,9 @@ import { useIsFocused } from "@react-navigation/native";
 export const ND = Platform.OS !== "web";
 type IconName = keyof typeof MaterialCommunityIcons.glyphMap;
 
-/** False when the phone asks for less motion. */
-export function useReduceMotion() {
-  const [reduce, setReduce] = useState(false);
+/** Reads the device setting and tracks changes while mounted. */
+export function useReduceMotion(initialValue = false) {
+  const [reduce, setReduce] = useState(initialValue);
   useEffect(() => {
     let alive = true;
     AccessibilityInfo.isReduceMotionEnabled?.().then((v) => alive && setReduce(!!v)).catch(() => undefined);

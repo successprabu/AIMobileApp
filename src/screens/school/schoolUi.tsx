@@ -1,3 +1,4 @@
+import ProductArtwork from "../../components/ui/ProductArtwork";
 /** Small pieces shared by the School screens: money/date text, chips, sections, fee receipt PDF. */
 import React, { useEffect, useRef } from "react";
 import { AccessibilityInfo, Animated, Easing, Pressable, ScrollView, StyleSheet, View } from "react-native";
@@ -178,18 +179,14 @@ export function Floaty({ emoji, size, delay, style }: { emoji: string; size: num
   );
 }
 
-/** Green school banner: greeting, who you are, today's date, and floating school emoji. */
+/** Green school banner: greeting, who you are, today's date, and a school illustration. */
 export function SchoolHero({ title, lines }: { title: string; lines: string[] }) {
   const today = new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" });
   return (
     <View style={hero.box}>
       <View pointerEvents="none" style={[hero.glow, { width: 200, height: 200, borderRadius: 100, top: -110, right: -60, backgroundColor: "rgba(255,255,255,0.14)" }]} />
       <View pointerEvents="none" style={[hero.glow, { width: 130, height: 130, borderRadius: 65, bottom: -70, left: -30, backgroundColor: "rgba(0,0,0,0.10)" }]} />
-      <Floaty emoji="📚" size={30} delay={0} style={{ right: 18, top: 14 }} />
-      <Floaty emoji="✏️" size={24} delay={400} style={{ right: 70, top: 46 }} />
-      <Floaty emoji="🎒" size={28} delay={800} style={{ right: 22, bottom: 16 }} />
-      <Floaty emoji="🍎" size={20} delay={1200} style={{ right: 78, bottom: 12 }} />
-      <View style={{ paddingRight: 104 }}>
+      <View style={hero.copy}>
         <Text style={hero.hello}>{greeting()}</Text>
         <Text style={hero.title}>{title}</Text>
         {lines.filter(Boolean).map((l) => (
@@ -199,12 +196,14 @@ export function SchoolHero({ title, lines }: { title: string; lines: string[] })
         ))}
         <Text style={hero.date}>📅 {today}</Text>
       </View>
+      <ProductArtwork productId="school" />
     </View>
   );
 }
 
 const hero = StyleSheet.create({
-  box: { backgroundColor: SCHOOL_GREEN, borderRadius: 22, padding: 18, overflow: "hidden", minHeight: 128, marginBottom: 14 },
+  box: { flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: "#064e3b", borderRadius: 22, padding: 18, overflow: "hidden", minHeight: 128, marginBottom: 14 },
+  copy: { flex: 1, minWidth: 0 },
   glow: { position: "absolute" },
   hello: { color: "#ffffffd9", fontWeight: "700" },
   title: { color: "#fff", fontSize: 20, fontWeight: "800", marginTop: 2 },

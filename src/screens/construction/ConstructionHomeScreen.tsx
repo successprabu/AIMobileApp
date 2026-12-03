@@ -1,3 +1,4 @@
+import ProductArtwork from "../../components/ui/ProductArtwork";
 import React, { useCallback, useLayoutEffect, useState } from "react";
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, View } from "react-native";
 import { FAB, ProgressBar, Snackbar, Text } from "react-native-paper";
@@ -58,12 +59,17 @@ export default function ConstructionHomeScreen() {
     <View style={{ flex: 1, backgroundColor: c.background }}>
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 96 }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); void load(); }} />}>
-        <Text style={{ color: c.text, fontSize: 22, fontWeight: "900" }}>
-          {greeting().emoji} {tx(greeting().text)}, {String(user?.name ?? "")}!
-        </Text>
-        <Text style={{ color: c.textMuted }}>
-          {new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" })}
-        </Text>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 12, padding: 16, borderRadius: 24, backgroundColor: "#342316", marginBottom: 4 }}>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={{ color: "#fff", fontSize: 22, fontWeight: "900" }}>
+              {greeting().emoji} {tx(greeting().text)}, {String(user?.name ?? "")}!
+            </Text>
+            <Text style={{ color: "#ffebd5", marginTop: 4 }}>
+              {new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" })}
+            </Text>
+          </View>
+          <ProductArtwork productId="construction" />
+        </View>
         <View style={{ backgroundColor: `${CON.accent}14`, borderRadius: 12, padding: 10, marginTop: 8, marginBottom: 12 }}>
           <Text style={{ color: c.text }}>{tx(lineOfTheDay())}</Text>
         </View>
