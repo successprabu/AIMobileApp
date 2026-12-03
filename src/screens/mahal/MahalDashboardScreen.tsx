@@ -56,7 +56,7 @@ export default function MahalDashboardScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: c.background }}>
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); void load(); }} />}>
-        <WelcomeBanner label="Welcome back" name={name} role="Your mahal at a glance" art="mahal">
+        <WelcomeBanner label="Welcome back" name={name} role="Your mahal at a glance" productId="mahal">
           <View style={{ flexDirection: "row", gap: 10, marginTop: 16 }}>
             <Button mode="contained" buttonColor="#fff" textColor={c.primary} icon="plus" style={styles.heroBtn} onPress={() => navigation.navigate("BookingForm", {})} disabled={s?.mahalCount === 0}>
               New booking

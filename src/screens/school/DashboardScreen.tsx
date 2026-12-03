@@ -9,7 +9,7 @@ import { Notice, PillButton } from "../../components/ui/AuthUi";
 import type { SchoolData } from "../../school/erp";
 import { computeStudentStats } from "../../school/reportCalc";
 import { openSchoolScreen, pushSchoolScreen } from "../../school/schoolMenu";
-import { SCHOOL_GREEN, Section, inr, ui } from "./schoolUi";
+import { SCHOOL_GREEN, SchoolHero, Section, inr, ui } from "./schoolUi";
 
 /** Dashboard: today's attendance, staff present, fees collected and due, enquiries, class strength, who needs attention. */
 export default function DashboardScreen() {
@@ -107,6 +107,7 @@ export default function DashboardScreen() {
       contentContainerStyle={ui.wrap}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); void load(); }} />}
     >
+      {school?.user.name ? <SchoolHero title={school.user.name} lines={[]} /> : null}
       {error ? <Notice kind="error" text={error} /> : null}
       {k ? (
         <>
