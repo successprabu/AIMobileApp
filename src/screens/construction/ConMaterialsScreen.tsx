@@ -1,13 +1,14 @@
-import React, { useCallback, useEffect, useLayoutEffect, useState } from "react";
-import { ActivityIndicator, Alert, RefreshControl, ScrollView, View } from "react-native";
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useIsFocused } from "@react-navigation/native";
+import { ActivityIndicator, Alert, AppState, RefreshControl, ScrollView, View } from "react-native";
 import { Button, Chip, FAB, SegmentedButtons, Snackbar, Text, TextInput } from "react-native-paper";
 import type { MainStackProps } from "../../navigation/types";
 import { useAppTheme } from "../../hooks/useAppTheme";
 import { useAuth } from "../../context/AuthContext";
 import { useTx } from "../../i18n/site";
 import {
-  dayKey, getMaterials, getMaterialTxns, getStock, newRef, reverseMaterialTxn,
-  type ConMaterial, type MaterialTxn, type StockRow, type TxnKind,
+  dayKey, getMaterialsOverview, newRef, reverseMaterialTxn,
+  type MaterialTxn, type StockRow, type TxnKind,
 } from "../../api/construction";
 import { pendingCon, pendingMaterials, saveCon } from "../../construction/conQueue";
 import { formatInr } from "../../utils/formatCurrency";
@@ -27,6 +28,7 @@ const COMMON = [
   { name: "Cement", unit: "Bag" }, { name: "Steel", unit: "Kg" }, { name: "M-sand", unit: "Cft" }, { name: "River sand", unit: "Cft" },
   { name: "Blue metal 20mm", unit: "Cft" }, { name: "Red bricks", unit: "Nos" }, { name: "Solid blocks", unit: "Nos" }, { name: "Water", unit: "Load" },
 ];
+const OFFLINE_RETRY_MS = 30_000;
 
 type Choice = { id: number; clientRef: string; name: string; unit: string; local?: boolean };
 type Form = { kind: TxnKind; material: Choice | null; newName: string; newUnit: string; quantity: string; supplier: string; reference: string; rate: string; note: string };
@@ -34,6 +36,7 @@ type Form = { kind: TxnKind; material: Choice | null; newName: string; newUnit: 
 /** Material in and out of a site. Entries are never edited: a wrong one is reversed, so the stock always adds up. */
 export default function ConMaterialsScreen({ navigation, route }: MainStackProps<"ConMaterials">) {
   const { projectId } = route.params;
+  const focused = useIsFocused();
   const { theme } = useAppTheme();
   const c = theme.colors;
   const tx = useTx();
@@ -50,26 +53,50 @@ export default function ConMaterialsScreen({ navigation, route }: MainStackProps
   const [form, setForm] = useState<Form | null>(null);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
+  const latestLoad = useRef<{ pending: boolean } | null>(null);
   const { cheer, cheerNode } = useCheer();
 
   useLayoutEffect(() => navigation.setOptions({ title: tx("Materials") }), [navigation, tx]);
 
-  const load = useCallback(async () => {
-    const [s, t, m] = await Promise.all([getStock(projectId), getMaterialTxns(projectId), getMaterials()]);
-    setRefreshing(false);
-    setStock(s.ok ? s.data ?? [] : []);
-    setTxns(t.ok ? t.data ?? [] : []);
-    if (!s.ok) setMessage(tx(s.message));
-    setFromPhone(!!(s.fromPhone || t.fromPhone));
-    const local = await pendingMaterials();
-    setMaterials([...(m.data?.items ?? []).map((x: ConMaterial) => ({ ...x })), ...local.map((x) => ({ id: 0, ...x, local: true }))]);
-    if (m.data?.units?.length) setUnits(m.data.units);
-    setWaiting((await pendingCon()).filter((p) => p.op === "materialTxn" && p.projectId === projectId).map((p) => p.label));
+  const load = useCallback(async (checkServer = false) => {
+    const request = { pending: true };
+    latestLoad.current = request;
+    try {
+      const [s, t, m] = await getMaterialsOverview(projectId, checkServer);
+      const [local, pending] = await Promise.all([pendingMaterials(), pendingCon()]);
+      if (latestLoad.current !== request) return;
+      setStock(s.ok ? s.data ?? [] : []);
+      setTxns(t.ok ? t.data ?? [] : []);
+      if (!s.ok) setMessage(tx(s.message));
+      setFromPhone(!!(s.fromPhone || t.fromPhone));
+      const serverMaterials = m.data?.items ?? [];
+      const serverRefs = new Set(serverMaterials.map((item) => item.clientRef));
+      setMaterials([...serverMaterials, ...local.filter((item) => !serverRefs.has(item.clientRef)).map((item) => ({ id: 0, ...item, local: true }))]);
+      if (m.data?.units?.length) setUnits(m.data.units);
+      setWaiting(pending.filter((p) => p.op === "materialTxn" && p.projectId === projectId).map((p) => p.label));
+    } finally {
+      request.pending = false;
+      if (latestLoad.current === request) setRefreshing(false);
+    }
   }, [projectId, tx]);
 
   useEffect(() => {
     void load();
+    return () => { latestLoad.current = null; };
   }, [load]);
+
+  useEffect(() => {
+    if (!focused || !fromPhone) return;
+    const retry = (state: string | null) => {
+      if (state === "active" && !latestLoad.current?.pending) void load(true);
+    };
+    const subscription = AppState.addEventListener("change", retry);
+    const timer = setInterval(() => retry(AppState.currentState), OFFLINE_RETRY_MS);
+    return () => {
+      subscription.remove();
+      clearInterval(timer);
+    };
+  }, [focused, fromPhone, load]);
 
   const save = async () => {
     if (!form) return;
@@ -100,7 +127,7 @@ export default function ConMaterialsScreen({ navigation, route }: MainStackProps
     setForm(null);
     const icon = form.kind === "Received" ? "🚚" : form.kind === "Used" ? "🧱" : form.kind === "Wasted" ? "🗑️" : "↩️";
     cheer(icon, `${tx(form.kind)}: ${fmtQty(qty)} ${material.unit}`, `${material.name}${r.queued ? ` · ⏳ ${tx("sends when there is network")}` : ""}`, CON.steel);
-    void load();
+    void load(!r.queued);
   };
 
   const reverse = (t: MaterialTxn) =>
@@ -111,7 +138,7 @@ export default function ConMaterialsScreen({ navigation, route }: MainStackProps
         onPress: async () => {
           const r = await reverseMaterialTxn(t.id, "Wrong entry");
           setMessage(tx(r.message));
-          if (r.ok) void load();
+          if (r.ok) void load(true);
         },
       },
     ]);
@@ -122,7 +149,7 @@ export default function ConMaterialsScreen({ navigation, route }: MainStackProps
     <View style={{ flex: 1, backgroundColor: c.background }}>
       <ConProjectNav projectId={projectId} current="ConMaterials" />
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 96 }}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); void load(); }} />}>
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); void load(true); }} />}>
         <SyncStrip onSent={load} />
         <OfflineNote show={fromPhone} />
         <SegmentedButtons value={tab} onValueChange={(v) => setTab(v as "stock" | "entries")} style={{ marginBottom: 12 }}
