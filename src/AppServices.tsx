@@ -17,7 +17,7 @@ import { navigationRef } from "./navigation/navRef";
 import { useAppTheme } from "./hooks/useAppTheme";
 
 const RELEASES = "https://api.github.com/repos/successprabu/AIMobileApp/releases/latest";
-const DOWNLOAD = "https://mysuccess.azurewebsites.net/download-app";
+const DOWNLOAD = "https://mysuccessai.in/download-app";
 const CHECKED_KEY = "updateCheckedAt";
 
 /** "1.0.27" > "1.0.26" */

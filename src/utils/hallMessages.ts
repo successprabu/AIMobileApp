@@ -27,9 +27,9 @@ export async function openWhatsApp(phone: string, text: string): Promise<boolean
   }
 }
 
-export const MOITECH_LINK = "https://mysuccess.azurewebsites.net/purchase";
-const STATUS_LINK = "https://mysuccess.azurewebsites.net/mahals/status";
-const REVIEW_LINK = "https://mysuccess.azurewebsites.net/mahals/review";
+export const MOITECH_LINK = "https://mysuccessai.in/purchase";
+const STATUS_LINK = "https://mysuccessai.in/mahals/status";
+const REVIEW_LINK = "https://mysuccessai.in/mahals/review";
 
 type MsgData = Partial<Reminder> & { customerName: string; mahalName?: string; fromDate: string; toDate?: string };
 type Kind = "balance" | "tomorrow" | "thanks" | "moitech";
@@ -113,7 +113,7 @@ ${cancelled
     ? `<tr class="total"><td colspan="2">Booking cancelled${inv.booking.cancelReason ? ` (${esc(inv.booking.cancelReason)})` : ''}. Kept as cancellation charge</td><td class="right">${esc(formatInr(Math.max(0, a.paid - (a.refunded ?? 0))))}</td></tr>`
     : `<tr class="total"><td colspan="2">Balance due</td><td class="right">${esc(formatInr(a.balance))}</td></tr>`}</table>
 ${h.terms ? `<div class="terms"><b>Terms and conditions</b><div>${esc(h.terms).replace(/\n/g, '<br>')}</div>${inv.booking.termsAcceptedDt ? `<div class="muted">Accepted by the customer online on ${day(inv.booking.termsAcceptedDt)}.</div>` : ''}</div>` : ''}
-<div class="foot">This is a computer-generated invoice. Made with My Success · mysuccess.azurewebsites.net</div>
+<div class="foot">This is a computer-generated invoice. Made with My Success · mysuccessai.in</div>
 </body></html>`;
 }
 
@@ -173,7 +173,7 @@ ${refund ? "" : `<tr><td class="muted">Total paid so far</td><td class="right">$
 <tr><td class="muted">Balance due</td><td class="right"><b>${esc(formatInr(b.balance))}</b></td></tr>`}
 </table>
 ${hall?.terms ? `<div class="terms"><b>Terms:</b> ${esc(hall.terms).replace(/\n/g, "<br>")}</div>` : ""}
-<div class="foot">Computer-generated receipt. Made with My Success · mysuccess.azurewebsites.net</div>
+<div class="foot">Computer-generated receipt. Made with My Success · mysuccessai.in</div>
 </body></html>`;
 }
 

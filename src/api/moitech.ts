@@ -7,7 +7,7 @@ import { call } from "./mahal";
  * Every call resolves to { ok, message, data } and never throws.
  */
 
-export const SITE = "https://mysuccess.azurewebsites.net";
+export const SITE = "https://mysuccessai.in";
 /** QR picture (PNG) for a MySuccess or UPI link, drawn by the API. */
 export const qrImageUrl = (text: string, size = 8) => `${BASE_URL}Qr?size=${size}&text=${encodeURIComponent(text)}`;
 export const upiLink = (upiId: string, name?: string | null, note?: string | null, amount?: number) =>
