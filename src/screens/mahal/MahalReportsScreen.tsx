@@ -99,7 +99,7 @@ export default function MahalReportsScreen() {
       <h2>${esc(tx("Balances due"))}</h2>
       <table><tr><th>${esc(tx("Date"))}</th><th>${esc(tx("Customer"))}</th><th>${esc(tx("Hall"))}</th><th>${esc(tx("Balance"))}</th></tr>
       ${data.dues.map((d) => row([day(d.fromDate), `${d.customerName} (${d.phone})`, d.mahalName ?? "", formatInr(d.balance)])).join("")}</table>
-      <p class="muted" style="margin-top:20px">My Success · mysuccess.azurewebsites.net</p></body></html>`;
+      <p class="muted" style="margin-top:20px">My Success · mysuccessai.in</p></body></html>`;
     try {
       await sharePdfFromHtml(html, title);
     } catch {

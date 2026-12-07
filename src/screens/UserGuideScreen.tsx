@@ -12,7 +12,7 @@ import { FadeIn } from "../components/mahal/MahalUi";
 if (Platform.OS === "android") UIManager.setLayoutAnimationEnabledExperimental?.(true);
 
 /** The guides live on the website (same files the web guide uses), so they stay up to date without a new app. */
-export const SITE = "https://mysuccess.azurewebsites.net";
+export const SITE = "https://mysuccessai.in";
 
 type GuideId = "moitech" | "mahal" | "school" | "construction";
 type Step = { title: string; text: string; img?: string; points?: string[] };
