@@ -114,7 +114,7 @@ export default function AppServices() {
         if (t) setTimeout(() => openSchoolScreen(t[0], t[1]), 900);
       }
       else if (data?.app === "mysuccess" && user) {
-        // DigiMoi guest entry or Mahal booking request: open that list.
+        // DigiMoi guest entry or Mahal booking request: open that list. Support reply: open Help & support.
         void setActiveApp("mysuccess");
         // Construction: the daily report or the task / issue list of that project.
         const projectId = Number(data.projectId) || 0;
@@ -122,7 +122,7 @@ export default function AppServices() {
           data.screen === "con-report" && projectId ? ["ConDailyReport", { projectId, date: data.date }]
           : data.screen === "con-tasks" && projectId ? ["ConTasks", { projectId, kind: data.kind === "Issue" ? "Issue" : "Task" }]
           : null;
-        const screen = data.screen === "guest-entries" ? "GuestEntries" : data.screen === "mahal-bookings" ? "MahalBookings" : con?.[0] ?? null;
+        const screen = data.screen === "guest-entries" ? "GuestEntries" : data.screen === "mahal-bookings" ? "MahalBookings" : data.screen === "support" ? "Help" : con?.[0] ?? null;
         if (screen) {
           setTimeout(() => {
             if (navigationRef.isReady())
