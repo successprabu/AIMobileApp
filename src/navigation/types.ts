@@ -44,6 +44,9 @@ export type MainStackParamList = {
   MoiFamily: undefined;
   MoiReturn: undefined;
   SummaryCard: undefined;
+  Community: undefined;
+  Post: { postId: number };
+  NewPost: undefined;
   MoiBook: undefined;
   Invitations: undefined;
   OldNotebooks: undefined;

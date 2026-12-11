@@ -16,7 +16,10 @@ export const APP_MENU: { key: string; titleKey: string; accent: string; items: M
     key: "home",
     titleKey: "home",
     accent: PRIMARY_PINK,
-    items: [{ screen: "Dashboard", titleKey: "dashboard", roles: ALL }],
+    items: [
+      { screen: "Dashboard", titleKey: "dashboard", roles: ALL },
+      { screen: "Community", titleKey: "community", roles: ALL },
+    ],
   },
   {
     key: "admin",
