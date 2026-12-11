@@ -43,6 +43,7 @@ export type MainStackParamList = {
   ThankGivers: undefined;
   MoiFamily: undefined;
   MoiReturn: undefined;
+  SummaryCard: undefined;
   MoiBook: undefined;
   Invitations: undefined;
   OldNotebooks: undefined;
