@@ -29,7 +29,7 @@ export const decideGuestEntry = (d: { id: number; accept: boolean; villageName?:
   call<unknown>("post", "GuestEntry/Decide", d);
 
 // ---- thank-you
-export type ThankRow = { id: number; villageName: string; initial?: string | null; name: string; phoneNo: string; amount: number; payMode?: string | null; thankedDt?: string | null };
+export type ThankRow = { id: number; villageName: string; initial?: string | null; name: string; phoneNo: string; amount: number; payMode?: string | null; thankedDt?: string | null; receiptUrl?: string | null };
 export type Thanks = { function: { id: number; functionName: string; funPersionNames?: string | null }; items: ThankRow[]; total: number; withPhone: number; thanked: number };
 export const listThanks = (functionId: number) => call<Thanks>("get", "Family/Thanks", undefined, { functionId });
 export const markThanked = (id: number, undo = false) => call<{ id: number; thankedDt?: string | null }>("post", "Family/Thanked", undefined, { id, undo });

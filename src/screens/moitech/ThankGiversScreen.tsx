@@ -56,12 +56,17 @@ export default function ThankGiversScreen() {
     setTemplates(next);
     void AsyncStorage.setItem(KEY, JSON.stringify(next));
   };
+  // The guest's own digital receipt link (from the API), with the DigiMoi line under it.
+  const footer = (e: ThankRow, l: "ta" | "en") =>
+    e.receiptUrl
+      ? `\n\n${l === "ta" ? "🧾 உங்கள் மொய் ரசீது" : "🧾 Your moi receipt"}: ${e.receiptUrl}\nRecorded with DigiMoi · ${SITE.replace(/^https?:\/\//, "")}`
+      : `\n\nRecorded with DigiMoi: ${SITE}`;
   const text = (e: ThankRow) =>
     templates[lang]
       .split("{name}").join(fullName(e))
       .split("{amount}").join(Number(e.amount).toLocaleString("en-IN"))
       .split("{function}").join(data?.function.functionName ?? "")
-      .split("{family}").join(data?.function.funPersionNames || user?.name || "") + `\n\nRecorded with DigiMoi: ${SITE}`;
+      .split("{family}").join(data?.function.funPersionNames || user?.name || "") + footer(e, lang);
 
   const mark = async (e: ThankRow, undo = false) => {
     const r = await markThanked(e.id, undo);
