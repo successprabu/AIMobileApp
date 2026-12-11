@@ -11,7 +11,8 @@ export type Cover = { title: string; groom: string; bride: string; date: string;
 export type CoverLabels = Partial<Record<"book" | "groom" | "bride" | "weds" | "hosts" | "givers" | "villages" | "total", string>>;
 type Fn = { functionName?: string | null; funPersionNames?: string | null; functionDate?: string | null; mahalName?: string | null };
 
-const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' } as Record<string, string>)[c]));
+const ESC: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => ESC[c]);
 const GOLD = '#a87b1f';
 
 /** "Arun & Priya", "Arun weds Priya", "அருண் மற்றும் பிரியா" → ["Arun", "Priya"]. */
