@@ -112,7 +112,7 @@ export default function SummaryCardScreen() {
               {data.topVillages.length > 0 && (
                 <View style={{ marginTop: 12 * s }}>
                   <Text style={{ color: GOLD, fontWeight: "700", fontSize: 14 * s, marginBottom: 4 * s }}>{tx("Top villages")}</Text>
-                  {data.topVillages.slice(0, showAmounts && data.online > 0 ? 3 : 5).map((v, i) => (
+                  {data.topVillages.slice(0, Math.max(1, 5 - (showAmounts && data.online > 0 ? 2 : 0) - (data.goldGrams > 0 ? 2 : 0) + (showAmounts ? 0 : 1))).map((v, i) => (
                     <View key={v.village} style={{ flexDirection: "row", justifyContent: "space-between" }}>
                       <Text numberOfLines={1} style={{ color: IVORY, fontSize: 14 * s, flex: 1 }}>{`${i + 1}. ${v.village}`}</Text>
                       <Text style={{ color: "rgba(251,247,238,0.8)", fontSize: 13 * s }}>{tx("{{n}} guests", { n: v.guests })}</Text>
