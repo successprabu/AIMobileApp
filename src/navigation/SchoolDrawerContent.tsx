@@ -132,6 +132,8 @@ export default function SchoolDrawerContent(props: DrawerContentComponentProps) 
         {user ? row("ms", "💍", "Open DigiMoi / Mahal", () => { close(); void setActiveApp("mysuccess"); }) : null}
         {row("pw", "🔑", "Change password", () => { close(); openSchoolScreen("SchoolChangePassword"); })}
         {row("site", "🌐", "School website", () => void Linking.openURL(SCHOOL_SITE), true)}
+        {/* MySuccess support for the school's admins and staff (parents ask the school through Messages). */}
+        {!isParent ? row("support", "🛟", "Help & support", () => { close(); openSchoolScreen("SchoolSupport"); }) : null}
         <View style={styles.item}>
           <Text style={styles.emoji}>🔒</Text>
           <Text style={{ color: c.text, fontWeight: "600", flex: 1 }}>App lock</Text>

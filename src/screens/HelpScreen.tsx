@@ -1,13 +1,15 @@
-import React, { useLayoutEffect, useRef, useState } from "react";
-import { Animated, KeyboardAvoidingView, LayoutAnimation, Linking, Platform, Pressable, ScrollView, StyleSheet, UIManager, View } from "react-native";
-import { Button, HelperText, Snackbar, Text, TextInput } from "react-native-paper";
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Animated, KeyboardAvoidingView, LayoutAnimation, Linking, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, UIManager, View } from "react-native";
+import { ActivityIndicator, Button, Snackbar, Text } from "react-native-paper";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useTranslation } from "react-i18next";
 import { useNavigation } from "@react-navigation/native";
 import { useAppTheme } from "../hooks/useAppTheme";
 import { useAuth } from "../context/AuthContext";
 import type { AuthUser } from "../types/auth";
-import { CONTACT, submitEnquiry } from "../api/admin";
+import { CONTACT } from "../api/admin";
+import { SUPPORT_TYPES, closeSupportRequest, createSupportRequest, mySupportRequests, supportOptions, type SupportOptions, type SupportRequest } from "../api/support";
+import { SupportFormCard, SupportRequestCard } from "./support/SupportParts";
 import { FadeIn } from "../components/mahal/MahalUi";
 
 if (Platform.OS === "android") UIManager.setLayoutAnimationEnabledExperimental?.(true);
@@ -40,8 +42,6 @@ const ADMIN_FAQ: Faq[] = [
   { q: "How do I stop an account?", a: "Open Clients, tap the client and turn off Account active. They cannot sign in until you turn it back on." },
   { q: "Where do website messages go?", a: "Open Enquiries. You can reply by WhatsApp or email and mark each one Replied or Closed." },
 ];
-
-const TOPICS = ["Help with my account", "DigiMoi", "Mahal Management", "School Website with ERP", "Pricing and plans", "Something else"];
 
 function FaqItem({ item, index }: { item: Faq; index: number }) {
   const { theme } = useAppTheme();
@@ -78,31 +78,42 @@ export default function HelpScreen() {
   const me = (user ?? {}) as AuthUser;
   const role = String(me.userType ?? "");
 
-  const [topic, setTopic] = useState(TOPICS[0]);
-  const [message, setMessage] = useState("");
-  const [error, setError] = useState("");
-  const [sending, setSending] = useState(false);
-  const [sent, setSent] = useState(false);
+  const [options, setOptions] = useState<SupportOptions | null>(null);
+  const [requests, setRequests] = useState<SupportRequest[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [closing, setClosing] = useState(0);
   const [snack, setSnack] = useState("");
 
-  useLayoutEffect(() => navigation.setOptions({ title: t("help", { defaultValue: "Help" }) }), [navigation, t]);
+  useLayoutEffect(() => navigation.setOptions({ title: t("helpSupport", { defaultValue: "Help & support" }) }), [navigation, t]);
 
   const faqs = role === "SU" ? [...ADMIN_FAQ, ...MOITECH_FAQ, ...MAHAL_FAQ] : role === "MU" ? MAHAL_FAQ : role === "NU" ? HELPER_FAQ : MOITECH_FAQ;
   const myPhone = String(me.primary_phone ?? me.phone ?? "");
 
-  const send = async () => {
-    if (message.trim().length < 10) {
-      setError("Tell us a little more (at least 10 characters)");
-      return;
-    }
-    setError("");
-    setSending(true);
-    const r = await submitEnquiry({ name: String(me.name ?? me.userName ?? "App user"), phone: myPhone, email: String(me.email ?? ""), topic, message: `${message.trim()}\n\n(Sent from the Android app)` });
-    setSending(false);
-    if (r.ok) {
-      setSent(true);
-      setMessage("");
-    } else setSnack(r.message);
+  const load = useCallback(async () => {
+    const [o, m] = await Promise.all([supportOptions(), mySupportRequests()]);
+    if (o.ok && o.data) setOptions(o.data);
+    if (m.ok) setRequests(m.data ?? []);
+    else if (m.message) setSnack(m.message);
+    setLoading(false);
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const refresh = async () => {
+    setRefreshing(true);
+    await load();
+    setRefreshing(false);
+  };
+
+  const close = async (id: number) => {
+    setClosing(id);
+    const r = await closeSupportRequest(id);
+    setClosing(0);
+    setSnack(r.ok ? t("supportClosed", { defaultValue: "Request closed" }) : r.message);
+    if (r.ok) void load();
   };
 
   const waText = encodeURIComponent(`Hi, I need help with the My Success app.${myPhone ? ` My registered number is ${myPhone}.` : ""}`);
@@ -114,7 +125,7 @@ export default function HelpScreen() {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: c.background }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }} keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} />}>
         <FadeIn style={[styles.hero, { backgroundColor: c.primary }]}>
           <MaterialCommunityIcons name="lifebuoy" size={34} color="#fff" />
           <View style={{ flex: 1 }}>
@@ -136,6 +147,46 @@ export default function HelpScreen() {
             </FadeIn>
           ))}
         </View>
+
+        <Text style={[styles.h, { color: c.text }]}>{t("newSupportRequest", { defaultValue: "New support request" })}</Text>
+        <FadeIn style={[styles.card, { backgroundColor: c.card }]}>
+          {options && !options.canRaise ? (
+            <View style={{ alignItems: "center", paddingVertical: 6 }}>
+              <MaterialCommunityIcons name="crown-outline" size={44} color={c.warning} />
+              <Text style={{ color: c.text, fontWeight: "800", fontSize: 16, marginTop: 6, textAlign: "center" }}>
+                {t("supportPremiumTitle", { defaultValue: "Support requests are for paid plans" })}
+              </Text>
+              <Text style={{ color: c.textMuted, textAlign: "center", marginTop: 4 }}>
+                {t("supportPremiumHint", { defaultValue: "Upgrade your plan to raise requests here, or call or WhatsApp us any time." })}
+              </Text>
+              <Button mode="contained" icon="crown" onPress={() => Linking.openURL("https://mysuccessai.in/pricing")} style={{ marginTop: 12, borderRadius: 12 }}>
+                {t("seePlans", { defaultValue: "See plans" })}
+              </Button>
+            </View>
+          ) : (
+            <SupportFormCard
+              types={options?.types?.length ? options.types : SUPPORT_TYPES}
+              defaultPhone={myPhone}
+              sentNote={t("supportSentNote", { defaultValue: "You will see our reply below, and get a notification." })}
+              onSend={async (f) => {
+                const r = await createSupportRequest(f);
+                if (r.ok) void load();
+                return r;
+              }}
+            />
+          )}
+        </FadeIn>
+
+        <Text style={[styles.h, { color: c.text }]}>{t("yourRequests", { defaultValue: "Your requests" })}</Text>
+        {loading ? (
+          <ActivityIndicator style={{ marginVertical: 12 }} />
+        ) : requests.length === 0 ? (
+          <Text style={{ color: c.textMuted, marginBottom: 6 }}>
+            {t("noSupportRequestsHint", { defaultValue: "Requests you send will appear here with our replies." })}
+          </Text>
+        ) : (
+          requests.map((r) => <SupportRequestCard key={r.id} item={r} closing={closing === r.id} onClose={() => void close(r.id)} />)
+        )}
 
         <FadeIn index={4}>
           <Pressable
@@ -159,36 +210,6 @@ export default function HelpScreen() {
           <FaqItem key={f.q} item={f} index={i + 4} />
         ))}
 
-        <Text style={[styles.h, { color: c.text }]}>Send us a message</Text>
-        <FadeIn style={[styles.card, { backgroundColor: c.card }]}>
-          {sent ? (
-            <View style={{ alignItems: "center", paddingVertical: 10 }}>
-              <MaterialCommunityIcons name="check-circle" size={52} color={c.success} />
-              <Text style={{ color: c.text, fontWeight: "800", fontSize: 16, marginTop: 6 }}>Message sent</Text>
-              <Text style={{ color: c.textMuted, textAlign: "center" }}>We will reply{myPhone ? ` on ${myPhone}` : ""} soon.</Text>
-              <Button onPress={() => setSent(false)} style={{ marginTop: 8 }}>Send another</Button>
-            </View>
-          ) : (
-            <>
-              <Text style={{ color: c.textMuted, marginBottom: 8 }}>About</Text>
-              <View style={styles.topics}>
-                {TOPICS.map((tp) => {
-                  const on = tp === topic;
-                  return (
-                    <Pressable key={tp} onPress={() => setTopic(tp)} accessibilityRole="radio" accessibilityState={{ selected: on }} style={[styles.pill, { backgroundColor: on ? c.primary : "transparent", borderColor: on ? c.primary : c.border }]}>
-                      <Text style={{ color: on ? "#fff" : c.text, fontSize: 13, fontWeight: on ? "800" : "600" }}>{tp}</Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-              <TextInput mode="outlined" label="Your message *" value={message} onChangeText={setMessage} multiline numberOfLines={4} error={!!error} style={{ marginTop: 12, minHeight: 110 }} />
-              <HelperText type={error ? "error" : "info"}>{error || (myPhone ? `We reply on ${myPhone}` : "We reply on your registered number")}</HelperText>
-              <Button mode="contained" icon="send" onPress={send} loading={sending} disabled={sending} style={{ borderRadius: 12 }} contentStyle={{ height: 48 }}>
-                Send message
-              </Button>
-            </>
-          )}
-        </FadeIn>
       </ScrollView>
       <Snackbar visible={!!snack} onDismiss={() => setSnack("")}>{snack}</Snackbar>
     </KeyboardAvoidingView>

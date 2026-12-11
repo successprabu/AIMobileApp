@@ -118,7 +118,7 @@ export const APP_MENU: { key: string; titleKey: string; accent: string; items: M
       { screen: "ThemeSettings", titleKey: "Theme Settings", roles: ALL },
       { screen: "ChangePassword", titleKey: "changePassword", roles: ALL },
       { screen: "UserGuide", titleKey: "userGuide", roles: ALL },
-      { screen: "Help", titleKey: "help", roles: ALL },
+      { screen: "Help", titleKey: "helpSupport", roles: ALL },
     ],
   },
 ];

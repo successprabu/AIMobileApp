@@ -33,6 +33,7 @@ import BirthdaysScreen from "../screens/school/fun/BirthdaysScreen";
 import ParentHomeScreen from "../screens/school/ParentHomeScreen";
 import StaffHomeScreen from "../screens/school/StaffHomeScreen";
 import SchoolChangePasswordScreen from "../screens/school/SchoolChangePasswordScreen";
+import SchoolSupportScreen from "../screens/school/SchoolSupportScreen";
 import AttendanceScreen from "../screens/school/AttendanceScreen";
 import MarksScreen from "../screens/school/MarksScreen";
 import PostNoticeScreen from "../screens/school/PostNoticeScreen";
@@ -76,6 +77,7 @@ export type SchoolStackParamList = {
   SchoolFood: undefined;
   ParentAsk: undefined;
   SchoolBirthdays: undefined;
+  SchoolSupport: undefined;
 };
 
 const Stack = createNativeStackNavigator<SchoolStackParamList>();
@@ -83,6 +85,7 @@ const Drawer = createDrawerNavigator();
 
 const TITLES: Record<string, string> = {
   SchoolAttendance: "Attendance",
+  SchoolSupport: "Help & support",
   SchoolMarks: "Marks",
   SchoolPost: "Homework & circulars",
   SchoolCollectFee: "Collect fee",
@@ -226,6 +229,7 @@ function SchoolStack() {
           <Stack.Screen name="SchoolFood" component={FoodScreen} />
           <Stack.Screen name="ParentAsk" component={ParentAskScreen} />
           <Stack.Screen name="SchoolBirthdays" component={BirthdaysScreen} />
+          <Stack.Screen name="SchoolSupport" component={SchoolSupportScreen} />
         </>
       )}
     </Stack.Navigator>
