@@ -122,7 +122,7 @@ export default function AppServices() {
           data.screen === "con-report" && projectId ? ["ConDailyReport", { projectId, date: data.date }]
           : data.screen === "con-tasks" && projectId ? ["ConTasks", { projectId, kind: data.kind === "Issue" ? "Issue" : "Task" }]
           : null;
-        const screen = data.screen === "guest-entries" ? "GuestEntries" : data.screen === "mahal-bookings" ? "MahalBookings" : data.screen === "support" ? "Help" : con?.[0] ?? null;
+        const screen = data.screen === "guest-entries" ? "GuestEntries" : data.screen === "mahal-bookings" ? "MahalBookings" : data.screen === "support" ? "Help" : data.screen === "moi-return" ? "MoiReturn" : con?.[0] ?? null;
         if (screen) {
           setTimeout(() => {
             if (navigationRef.isReady())

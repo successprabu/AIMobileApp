@@ -9,6 +9,7 @@ import GuestEntriesScreen from "../screens/moitech/GuestEntriesScreen";
 import ThankGiversScreen from "../screens/moitech/ThankGiversScreen";
 import MoiFamilyScreen from "../screens/moitech/MoiFamilyScreen";
 import MoiReturnScreen from "../screens/moitech/MoiReturnScreen";
+import SummaryCardScreen from "../screens/moitech/SummaryCardScreen";
 import MoiBookScreen from "../screens/moitech/MoiBookScreen";
 import InvitationsScreen from "../screens/moitech/InvitationsScreen";
 import OldNotebooksScreen from "../screens/moitech/OldNotebooksScreen";
@@ -115,6 +116,7 @@ export default function MainStackNavigator() {
       <Stack.Screen name="ThankGivers" component={ThankGiversScreen} />
       <Stack.Screen name="MoiFamily" component={MoiFamilyScreen} />
       <Stack.Screen name="MoiReturn" component={MoiReturnScreen} />
+      <Stack.Screen name="SummaryCard" component={SummaryCardScreen} />
       <Stack.Screen name="MoiBook" component={MoiBookScreen} />
       <Stack.Screen name="Invitations" component={InvitationsScreen} />
       <Stack.Screen name="OldNotebooks" component={OldNotebooksScreen} />

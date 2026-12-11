@@ -1,3 +1,4 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import {
   KeyboardAvoidingView,
@@ -92,6 +93,9 @@ function emptyForm(customerId: number, functionId: number, userId: string): Tran
   };
 }
 
+// Counter mode: one tap for the usual moi amounts.
+const QUICK_AMOUNTS = [101, 201, 501, 1001, 2001, 5001];
+
 export default function NewReceiptScreen() {
   const { t } = useTranslation();
   const { suggestionTargetLanguage } = useLanguage();
@@ -122,6 +126,15 @@ export default function NewReceiptScreen() {
   const [lastRecord, setLastRecord] = useState<LastRecordResponse["data"] | null>(null);
   const [historyExpanded, setHistoryExpanded] = useState(false);
   const [showTotals, setShowTotals] = useState(false);
+  // Counter mode: only village, name and amount, quick amount buttons, big Save. Kept on this phone.
+  const [counter, setCounterState] = useState(false);
+  useEffect(() => {
+    void AsyncStorage.getItem("digimoi-counter").then((v) => setCounterState(v === "1"));
+  }, []);
+  const setCounter = (on: boolean) => {
+    setCounterState(on);
+    void AsyncStorage.setItem("digimoi-counter", on ? "1" : "0");
+  };
   // Receipt slip printer (kept on this phone).
   const [slip, setSlipState] = useState<SlipSettings>(DEFAULT_SLIP);
   useEffect(() => {
@@ -434,6 +447,10 @@ export default function NewReceiptScreen() {
 
         <Card style={styles.card}>
           <Card.Content>
+            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+              <Text style={{ fontWeight: "800", color: c.text }}>{tx("Counter mode")}</Text>
+              <Switch value={counter} onValueChange={setCounter} color={c.primary} accessibilityLabel={tx("Counter mode")} />
+            </View>
             <Text variant="labelLarge" style={styles.label}>
               {t("village")} *
             </Text>
@@ -479,6 +496,7 @@ export default function NewReceiptScreen() {
             />
 
             <View style={styles.row2}>
+              {!counter && (
               <View style={styles.half}>
                 <Text variant="labelLarge" style={styles.label}>
                   {t("oldAmount")} *
@@ -506,9 +524,10 @@ export default function NewReceiptScreen() {
                   </Text>
                 ) : null}
               </View>
+              )}
               <View style={styles.half}>
                 <Text variant="labelLarge" style={styles.label}>
-                  {t("newAmount")} *
+                  {counter ? t("amount", { defaultValue: "Amount" }) : t("newAmount")} *
                 </Text>
                 <TextInput
                   {...inputTheme}
@@ -536,16 +555,35 @@ export default function NewReceiptScreen() {
               </View>
             </View>
 
-            <Text variant="labelLarge" style={styles.label}>
-              {t("total")} *
-            </Text>
-            <TextInput
-              {...inputTheme}
-              mode="outlined"
-              value={String(formData.amount)}
-              disabled
-              style={[inputTheme.style, styles.amountInput]}
-            />
+            {counter ? (
+              <View style={styles.quick} accessibilityLabel={tx("Quick amounts")}>
+                {QUICK_AMOUNTS.map((a) => (
+                  <Button
+                    key={a}
+                    compact
+                    mode={Number(formData.newAmount) === a ? "contained" : "outlined"}
+                    onPress={() => updateField("newAmount", a)}
+                    labelStyle={{ fontSize: 17, fontWeight: "800" }}
+                    style={styles.quickBtn}
+                  >
+                    ₹{a.toLocaleString("en-IN")}
+                  </Button>
+                ))}
+              </View>
+            ) : (
+              <>
+                <Text variant="labelLarge" style={styles.label}>
+                  {t("total")} *
+                </Text>
+                <TextInput
+                  {...inputTheme}
+                  mode="outlined"
+                  value={String(formData.amount)}
+                  disabled
+                  style={[inputTheme.style, styles.amountInput]}
+                />
+              </>
+            )}
 
             <SidePicker sides={sides} value={side} error={sideError} onChange={(s) => { setSide(s); setSideError(false); }} />
 
@@ -573,6 +611,8 @@ export default function NewReceiptScreen() {
                 loading={saving}
                 disabled={saving}
                 style={styles.actionBtn}
+                contentStyle={counter ? { height: 60 } : undefined}
+                labelStyle={counter ? { fontSize: 20 } : undefined}
               >
                 {saving ? t("processing_your_request") : t("save")}
               </Button>
@@ -587,6 +627,8 @@ export default function NewReceiptScreen() {
               </Button>
             </View>
 
+            {!counter && (
+            <>
             <Text variant="titleSmall" style={[styles.optionalHeading, { color: c.textMuted }]}>
               {t("mobile_optional_section", { defaultValue: "Optional" })}
             </Text>
@@ -629,6 +671,8 @@ export default function NewReceiptScreen() {
               recordingField={recordingField}
               onToggleVoice={handleVoice}
             />
+            </>
+            )}
           </Card.Content>
         </Card>
 
@@ -694,5 +738,7 @@ function makeReceiptStyles(c: ReturnType<typeof useAppTheme>["theme"]["colors"])
       marginTop: 8,
     },
     snackError: { backgroundColor: c.danger },
+    quick: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 10 },
+    quickBtn: { minWidth: 96 },
   });
 }

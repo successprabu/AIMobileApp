@@ -84,6 +84,7 @@ export const APP_MENU: { key: string; titleKey: string; accent: string; items: M
       { screen: "MoiFamily", titleKey: "familyLiveLink", roles: MOI },
       { screen: "MoiGiven", titleKey: "moiGiven", roles: ["SU", "AU"] },
       { screen: "MoiReturn", titleKey: "moiReturn", roles: ["SU", "AU"] },
+      { screen: "SummaryCard", titleKey: "summaryCard", roles: ["SU", "AU"] },
       { screen: "OldNotebooks", titleKey: "oldNotebooks", roles: ["SU", "AU"] },
       { screen: "History", titleKey: "history", roles: ["SU", "AU"] },
     ],
