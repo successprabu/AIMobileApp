@@ -92,7 +92,7 @@ export default function AppServices() {
   useEffect(() => {
     const open = (r: Notifications.NotificationResponse | null) => {
       const data = r?.notification.request.content.data as
-        | { schoolId?: string; app?: string; screen?: string; projectId?: string; date?: string; kind?: string }
+        | { schoolId?: string; app?: string; screen?: string; projectId?: string; date?: string; kind?: string; postId?: string }
         | undefined;
       if (data?.schoolId && school) {
         void setActiveApp("school");
@@ -116,11 +116,12 @@ export default function AppServices() {
       else if (data?.app === "mysuccess" && user) {
         // DigiMoi guest entry or Mahal booking request: open that list. Support reply: open Help & support.
         void setActiveApp("mysuccess");
-        // Construction: the daily report or the task / issue list of that project.
+        // Construction: the daily report or the task / issue list of that project. Community: the commented post.
         const projectId = Number(data.projectId) || 0;
         const con: [string, object] | null =
           data.screen === "con-report" && projectId ? ["ConDailyReport", { projectId, date: data.date }]
           : data.screen === "con-tasks" && projectId ? ["ConTasks", { projectId, kind: data.kind === "Issue" ? "Issue" : "Task" }]
+          : data.screen === "social-post" && Number(data.postId) ? ["Post", { postId: Number(data.postId) }]
           : null;
         const screen = data.screen === "guest-entries" ? "GuestEntries" : data.screen === "mahal-bookings" ? "MahalBookings" : data.screen === "support" ? "Help" : data.screen === "moi-return" ? "MoiReturn" : con?.[0] ?? null;
         if (screen) {
