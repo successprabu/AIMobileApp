@@ -1,0 +1,30 @@
+# One-off: adds expo-contacts (matching the Expo SDK) to package.json and package-lock.json on this
+# branch, commits them, and deletes this workflow file in the same commit.
+name: Add expo-contacts
+
+on:
+  push:
+    branches: [claude/slip-contacts]
+    paths: ['.github/workflows/add-expo-contacts.yml']
+
+permissions:
+  contents: write
+
+jobs:
+  add:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.x'
+      - run: npm ci --no-audit --no-fund
+      - run: npx expo install expo-contacts
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898732+github-actions[bot]@users.noreply.github.com"
+          git rm -q .github/workflows/add-expo-contacts.yml
+          git add package.json package-lock.json
+          git commit -m "Add expo-contacts (Expo SDK version)"
+          git push

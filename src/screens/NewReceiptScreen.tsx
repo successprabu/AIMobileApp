@@ -10,10 +10,13 @@ import {
   Button,
   Card,
   Divider,
+  SegmentedButtons,
   Snackbar,
+  Switch,
   Text,
   TextInput,
 } from "react-native-paper";
+import { DEFAULT_SLIP, printSlip, readSlipSettings, saveSlipSettings, type SlipEntry, type SlipSettings } from "../utils/receiptSlip";
 import { useTranslation } from "react-i18next";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
@@ -119,6 +122,33 @@ export default function NewReceiptScreen() {
   const [lastRecord, setLastRecord] = useState<LastRecordResponse["data"] | null>(null);
   const [historyExpanded, setHistoryExpanded] = useState(false);
   const [showTotals, setShowTotals] = useState(false);
+  // Receipt slip printer (kept on this phone).
+  const [slip, setSlipState] = useState<SlipSettings>(DEFAULT_SLIP);
+  useEffect(() => {
+    void readSlipSettings().then(setSlipState);
+  }, []);
+  const setSlip = (patch: Partial<SlipSettings>) =>
+    setSlipState((s) => {
+      const next = { ...s, ...patch };
+      void saveSlipSettings(next);
+      return next;
+    });
+  const printEntry = useCallback(
+    async (entry: SlipEntry, settings: SlipSettings) => {
+      const err = await printSlip(entry, fnInfo, settings, {
+        title: tx("Moi receipt"),
+        old: tx("Old"),
+        new: tx("New"),
+        total: tx("Total"),
+        paid: tx("Paid by"),
+        cash: tx("Cash"),
+        online: tx("Online"),
+        thanks: tx("Thank you for your blessings"),
+      });
+      if (err) setSnack({ visible: true, message: err, isError: true, duration: 4000 });
+    },
+    [fnInfo, tx]
+  );
   const [snack, setSnack] = useState({
     visible: false,
     message: "",
@@ -283,6 +313,7 @@ export default function NewReceiptScreen() {
         }
         if (res.result) {
           if (res.data) setLastRecord(res.data);
+          if (slip.auto) void printEntry({ ...payload, ...(res.data?.transaction ?? {}) } as SlipEntry, slip);
           setFormData(emptyForm(customerId, functionId, userId));
           setErrors({});
           resetFingerprintRef.current?.();
@@ -299,7 +330,17 @@ export default function NewReceiptScreen() {
         if (isOffline(e)) {
           // No network: keep it on the phone and send it when the connection is back.
           await queueMoi(payload);
-          setLastRecord({ transaction: { villageName: payload.villageName, name: payload.name, amount: payload.amount } });
+          const offlineEntry = {
+            clientRef: payload.clientRef,
+            villageName: payload.villageName,
+            initial: payload.initial,
+            name: payload.name,
+            oldAmount: Number(payload.oldAmount) || 0,
+            newAmount: Number(payload.newAmount) || 0,
+            amount: Number(payload.amount) || 0,
+          };
+          setLastRecord({ transaction: offlineEntry });
+          if (slip.auto) void printEntry(offlineEntry, slip);
           ready();
           showMessage(tx("No internet. Saved on this device; it will be sent automatically."));
           return true;
@@ -315,7 +356,7 @@ export default function NewReceiptScreen() {
         setSaving(false);
       }
     },
-    [saving, functionId, formData, t, customerId, userId, sides, side, dup, tx]
+    [saving, functionId, formData, t, customerId, userId, sides, side, dup, tx, slip, printEntry]
   );
 
   submitRef.current = handleSubmit;
@@ -381,6 +422,9 @@ export default function NewReceiptScreen() {
                 <Text>
                   {t("totalAmount")}: {showTotals ? lastRecord.totalAmount : "•••••"}
                 </Text>
+                <Button compact icon="printer" onPress={() => void printEntry(lastRecord.transaction as SlipEntry, slip)} style={{ alignSelf: "flex-start", marginTop: 6 }}>
+                  {tx("Print slip")}
+                </Button>
               </Card.Content>
             ) : null}
           </Card>
@@ -585,6 +629,34 @@ export default function NewReceiptScreen() {
               recordingField={recordingField}
               onToggleVoice={handleVoice}
             />
+          </Card.Content>
+        </Card>
+
+        <Card style={styles.card}>
+          <Card.Content>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontWeight: "700", color: c.text }}>{tx("Print a slip after each save")}</Text>
+                <Text variant="bodySmall" style={{ color: c.textMuted }}>
+                  {tx("For a Bluetooth receipt printer: choose it once in the print window (RawBT or the printer's app).")}
+                </Text>
+              </View>
+              <Switch value={slip.auto} onValueChange={(v) => setSlip({ auto: v })} color={c.primary} accessibilityLabel={tx("Print a slip after each save")} />
+            </View>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginTop: 10 }}>
+              <SegmentedButtons
+                style={{ flex: 1 }}
+                value={String(slip.width)}
+                onValueChange={(v) => setSlip({ width: v === "80" ? 80 : 58 })}
+                buttons={[
+                  { value: "58", label: "58 mm" },
+                  { value: "80", label: "80 mm" },
+                ]}
+              />
+              <Button compact onPress={() => void printEntry({ clientRef: "TEST01", initial: "K", name: "Kumar", villageName: "Madurai", oldAmount: 500, newAmount: 501, amount: 1001, payMode: "Cash" }, slip)}>
+                {tx("Test print")}
+              </Button>
+            </View>
           </Card.Content>
         </Card>
       </ScrollView>

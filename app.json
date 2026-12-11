@@ -28,7 +28,8 @@
         "CAMERA",
         "POST_NOTIFICATIONS",
         "USE_BIOMETRIC",
-        "USE_FINGERPRINT"
+        "USE_FINGERPRINT",
+        "READ_CONTACTS"
       ],
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
@@ -64,6 +65,12 @@
         "expo-notifications",
         {
           "color": "#059669"
+        }
+      ],
+      [
+        "expo-contacts",
+        {
+          "contactsPermission": "Allow My Success to pick people from your contacts for invitations and moi lists."
         }
       ]
     ],

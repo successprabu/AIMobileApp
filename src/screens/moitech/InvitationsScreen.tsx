@@ -1,12 +1,79 @@
-import React, { useCallback, useLayoutEffect, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useState } from "react";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { ContactPickButton, type PickedContact } from "../../components/ContactPicker";
 import { ActivityIndicator, Image, Linking, RefreshControl, ScrollView, Share, View } from "react-native";
-import { Button, Chip, SegmentedButtons, Snackbar, Text } from "react-native-paper";
+import { Button, Chip, IconButton, SegmentedButtons, Snackbar, Text } from "react-native-paper";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import { useAppTheme } from "../../hooks/useAppTheme";
 import { useAuth } from "../../context/AuthContext";
 import { useTx } from "../../i18n/site";
 import { getInvite, qrImageUrl, type InviteInfo } from "../../api/moitech";
 import { Empty, moiStyles, Stat } from "./moiUi";
+
+const waNumber = (phone: string) => {
+  const d = phone.replace(/\D/g, "");
+  return d.length === 10 ? `91${d}` : d;
+};
+
+type Invitee = PickedContact & { sent: boolean };
+
+/** Send the invitation to each picked contact on WhatsApp, one tap each, and tick who has been sent. */
+function SendList({ functionId, text }: { functionId: number; text: string }) {
+  const { theme } = useAppTheme();
+  const c = theme.colors;
+  const tx = useTx();
+  const key = `inviteSend:${functionId}`;
+  const [people, setPeople] = useState<Invitee[]>([]);
+  useEffect(() => {
+    void AsyncStorage.getItem(key).then((raw) => {
+      try {
+        setPeople(raw ? (JSON.parse(raw) as Invitee[]) : []);
+      } catch {
+        setPeople([]);
+      }
+    });
+  }, [key]);
+  const save = (list: Invitee[]) => {
+    setPeople(list);
+    void AsyncStorage.setItem(key, JSON.stringify(list));
+  };
+  const add = (picked: PickedContact[]) => {
+    const have = new Set(people.map((p) => p.phone));
+    save([...people, ...picked.filter((p) => p.phone && !have.has(p.phone)).map((p) => ({ ...p, sent: false }))]);
+  };
+  const send = (i: number) => {
+    const p = people[i];
+    void Linking.openURL(`https://wa.me/${waNumber(p.phone)}?text=${encodeURIComponent(`${tx("Dear {{name}},", { name: p.name })}\n${text}`)}`);
+    save(people.map((x, j) => (j === i ? { ...x, sent: true } : x)));
+  };
+  const sent = people.filter((p) => p.sent).length;
+  return (
+    <View style={[moiStyles.card, { backgroundColor: c.card, gap: 6 }]}>
+      <Text style={{ color: c.text, fontWeight: "800" }}>{tx("Invite from your contacts")}</Text>
+      <Text style={{ color: c.textMuted }}>
+        {people.length ? tx("{{sent}} of {{total}} sent", { sent, total: people.length }) : tx("Pick people from your phone contacts, then send each one the invitation on WhatsApp.")}
+      </Text>
+      <View style={moiStyles.wrap}>
+        <ContactPickButton multiple mode="outlined" onPick={add} label={tx("Pick contacts")} />
+        {sent > 0 ? <Button onPress={() => save(people.filter((p) => !p.sent))}>{tx("Clear sent")}</Button> : null}
+      </View>
+      {people.map((p, i) => (
+        <View key={`${p.phone}-${i}`} style={[moiStyles.row, { alignItems: "center" }]}>
+          <View style={{ flex: 1 }}>
+            <Text style={{ color: c.text, fontWeight: "600" }}>{p.name}</Text>
+            <Text style={{ color: c.textMuted, fontSize: 12 }}>{p.phone}</Text>
+          </View>
+          {p.sent ? (
+            <Chip compact icon="check">{tx("Sent")}</Chip>
+          ) : (
+            <Button compact mode="contained" icon="whatsapp" buttonColor="#16a34a" onPress={() => send(i)}>{tx("Send")}</Button>
+          )}
+          <IconButton icon="close" size={18} onPress={() => save(people.filter((_, j) => j !== i))} accessibilityLabel={tx("Remove")} />
+        </View>
+      ))}
+    </View>
+  );
+}
 
 const longDay = (d?: string) => (d ? new Date(d).toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric" }) : "");
 
@@ -56,6 +123,7 @@ export default function InvitationsScreen() {
               <Text style={{ color: c.text, fontWeight: "700" }}>{tx("QR for printed invitations")}</Text>
               <Image source={{ uri: qrImageUrl(data.url) }} style={{ width: 160, height: 160, backgroundColor: "#fff", alignSelf: "center" }} />
             </View>
+            <SendList functionId={functionId} text={text} />
             <View style={[moiStyles.wrap, { marginBottom: 12 }]}>
               <Stat label={tx("Families coming")} value={data.coming} color="#16a34a" />
               <Stat label={tx("Expected guests")} value={data.expectedGuests} color={c.primary} />
