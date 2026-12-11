@@ -227,7 +227,7 @@ export default function RegistrationScreen({ navigation, route }: Props) {
             ? t("signup_construction_sub", { defaultValue: "Run every site from your phone: attendance, materials, daily reports. 1 month free." })
             : mahal
             ? t("signup_mahal_sub", { defaultValue: "Take hall bookings online. 1 month free." })
-            : t("signup_moitech_sub", { defaultValue: "Record moi (gifts) at your function. 7 days free." })}
+            : t("signup_moitech_sub", { defaultValue: "Record moi (gifts) at your function. 7 days free: admin only, 1 function, up to 300 entries." })}
         />
 
         <AuthCard>

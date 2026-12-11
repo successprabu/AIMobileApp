@@ -36,7 +36,7 @@ const HELPER_FAQ: Faq[] = [
 ];
 
 const ADMIN_FAQ: Faq[] = [
-  { q: "How do I register a new client?", a: "Open Register client. Choose DigiMoi client (7 days free) or Mahal owner (1 month free), enter their name and mobile, and send the login on WhatsApp." },
+  { q: "How do I register a new client?", a: "Open Register client. Choose DigiMoi client (7 days free: admin only, 1 function, up to 300 entries) or Mahal owner (1 month free), enter their name and mobile, and send the login on WhatsApp." },
   { q: "How do I stop an account?", a: "Open Clients, tap the client and turn off Account active. They cannot sign in until you turn it back on." },
   { q: "Where do website messages go?", a: "Open Enquiries. You can reply by WhatsApp or email and mark each one Replied or Closed." },
 ];
