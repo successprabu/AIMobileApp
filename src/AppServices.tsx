@@ -92,7 +92,7 @@ export default function AppServices() {
   useEffect(() => {
     const open = (r: Notifications.NotificationResponse | null) => {
       const data = r?.notification.request.content.data as
-        | { schoolId?: string; app?: string; screen?: string; projectId?: string; date?: string; kind?: string }
+        | { schoolId?: string; app?: string; screen?: string; projectId?: string; date?: string; kind?: string; postId?: string }
         | undefined;
       if (data?.schoolId && school) {
         void setActiveApp("school");
