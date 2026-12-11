@@ -50,9 +50,16 @@ export type LastRecordResponse = {
   result?: boolean;
   data?: {
     transaction?: {
+      id?: number;
+      clientRef?: string;
       villageName?: string;
+      initial?: string;
       name?: string;
+      oldAmount?: number;
+      newAmount?: number;
       amount?: number;
+      payMode?: string;
+      createdDt?: string;
     };
     totalTrans?: number;
     totalAmount?: number;

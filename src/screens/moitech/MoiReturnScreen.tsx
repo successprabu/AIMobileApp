@@ -5,6 +5,7 @@ import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import { useAppTheme } from "../../hooks/useAppTheme";
 import { useTx } from "../../i18n/site";
 import Sheet from "../../components/ui/Sheet";
+import { ContactPickButton } from "../../components/ContactPicker";
 import { compareGiven } from "../../api/moiGiven";
 import { deleteInvite, fullName, inr, listInvites, saveInvite, setInviteStatus, type Invite, type InviteList } from "../../api/moitech";
 import { dayText, Empty, moiStyles } from "./moiUi";
@@ -137,6 +138,7 @@ export default function MoiReturnScreen() {
               <TextInput dense mode="outlined" label={tx("Place")} value={form.place} onChangeText={(v) => setForm({ ...form, place: v })} style={{ flex: 1 }} />
               <TextInput dense mode="outlined" label={tx("Mobile")} keyboardType="phone-pad" value={form.phone} onChangeText={(v) => setForm({ ...form, phone: v })} style={{ flex: 1 }} />
             </View>
+            <ContactPickButton onPick={([p]) => setForm({ ...form, name: form.name || p.name, phone: p.phone || form.phone })} />
             {hist && hist.length > 0 && (
               <View style={{ backgroundColor: c.background, borderRadius: 12, padding: 8 }}>
                 <Text style={{ color: c.text, fontWeight: "700", marginBottom: 4 }}>{tx("Past give & take")}</Text>

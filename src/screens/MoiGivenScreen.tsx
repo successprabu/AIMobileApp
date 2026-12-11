@@ -1,4 +1,5 @@
 import React, { useCallback, useLayoutEffect, useMemo, useState } from "react";
+import { ContactPickButton } from "../components/ContactPicker";
 import { ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { Button, FAB, HelperText, Searchbar, Snackbar, Text, TextInput } from "react-native-paper";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
@@ -309,6 +310,7 @@ export default function MoiGivenScreen() {
             </View>
             <TextInput mode="outlined" label="Mobile" keyboardType="phone-pad" value={form.phone} onChangeText={(v) => set("phone")(v.replace(/[^\d+ ]/g, "").slice(0, 15))} error={!!errors.phone} style={{ marginTop: 8 }} />
             <HelperText type={errors.phone ? "error" : "info"}>{errors.phone || "Best way to match them with what they give you"}</HelperText>
+            <ContactPickButton onPick={([p]) => setForm((f) => (f ? { ...f, name: f.name || p.name, phone: p.phone || f.phone } : f))} />
             <TextInput mode="outlined" label="Amount we gave *" keyboardType="numeric" value={form.amount} onChangeText={(v) => set("amount")(v.replace(/[^\d.]/g, ""))} left={<TextInput.Affix text="₹" />} error={!!errors.amount} />
             {!!errors.amount && <HelperText type="error">{errors.amount}</HelperText>}
             <TextInput mode="outlined" label="Their function" placeholder="e.g. Arun wedding" value={form.eventName} onChangeText={set("eventName")} style={{ marginTop: 8 }} />
