@@ -13,7 +13,8 @@ import Sheet from "../ui/Sheet";
 import { CON } from "./ConUi";
 
 export type ConSection =
-  | "ConProject" | "ConAttendance" | "ConDailyReport" | "ConMaterials" | "ConPhotos" | "Task" | "Issue" | "ConTimeline" | "ConPeriodReport" | "ConLabour";
+  | "ConProject" | "ConAttendance" | "ConDailyReport" | "ConMaterials" | "ConPhotos" | "Task" | "Issue" | "ConTimeline" | "ConPeriodReport" | "ConLabour"
+  | "ConExpenses" | "ConCosts" | "ConHistory";
 
 const SECTIONS: { id: ConSection; emoji: string; label: string; adminOnly?: boolean }[] = [
   { id: "ConProject", emoji: "🏠", label: "Site" },
@@ -25,7 +26,10 @@ const SECTIONS: { id: ConSection; emoji: string; label: string; adminOnly?: bool
   { id: "Issue", emoji: "⚠️", label: "Issues" },
   { id: "ConTimeline", emoji: "🕒", label: "Timeline" },
   { id: "ConPeriodReport", emoji: "📊", label: "Week / month" },
+  { id: "ConExpenses", emoji: "🧾", label: "Expenses" },
   { id: "ConLabour", emoji: "💰", label: "Wages", adminOnly: true },
+  { id: "ConCosts", emoji: "📊", label: "Budget", adminOnly: true },
+  { id: "ConHistory", emoji: "🕘", label: "History", adminOnly: true },
 ];
 
 /**

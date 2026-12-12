@@ -29,7 +29,9 @@
         "POST_NOTIFICATIONS",
         "USE_BIOMETRIC",
         "USE_FINGERPRINT",
-        "READ_CONTACTS"
+        "READ_CONTACTS",
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION"
       ],
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
@@ -65,6 +67,12 @@
         "expo-notifications",
         {
           "color": "#059669"
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Allow My Success to note where attendance is saved, so the site owner can see it was marked at the site."
         }
       ],
       [

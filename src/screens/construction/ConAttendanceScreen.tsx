@@ -11,6 +11,9 @@ import Sheet from "../../components/ui/Sheet";
 import { CON, Card, DayBar, Empty, OfflineNote, SyncStrip, styles } from "../../components/construction/ConUi";
 import { useCheer } from "../../components/construction/Cheer";
 import ConProjectNav from "../../components/construction/ConProjectNav";
+import ConPhotos from "../../components/construction/ConPhotos";
+import { useAuth } from "../../context/AuthContext";
+import { currentSpot, distanceText } from "../../construction/location";
 
 type Row = {
   key: string;
@@ -37,6 +40,8 @@ export default function ConAttendanceScreen({ navigation, route }: MainStackProp
   const { theme } = useAppTheme();
   const c = theme.colors;
   const tx = useTx();
+  const { user } = useAuth();
+  const isAdmin = user?.userType === "CU";
   const [date, setDate] = useState(route.params.date ?? dayKey());
   const [data, setData] = useState<AttendanceDay | null>(null);
   const [rows, setRows] = useState<Row[]>([]);
@@ -141,6 +146,13 @@ export default function ConAttendanceScreen({ navigation, route }: MainStackProp
     setSaving(false);
     if (!r.ok) return setMessage(tx(r.message));
     setDirty(false);
+    // Proof for the owner: where the phone was when today's attendance was saved (sent later when offline).
+    if (date === dayKey()) {
+      void currentSpot().then((spot) => {
+        if (spot)
+          void saveCon("attendanceProof", { clientRef: newRef(), projectId, workDate: date, ...spot }, `📍 ${tx("Attendance location")}`, projectId);
+      });
+    }
     const n = totals.P + totals.H;
     cheer(n >= 10 ? "💪" : "👷", tx("Attendance done!"),
       `${tx("{{n}} workers on site today", { n })}${r.queued ? ` · ⏳ ${tx("sends when there is network")}` : ""}`);
@@ -220,6 +232,39 @@ export default function ConAttendanceScreen({ navigation, route }: MainStackProp
             <Button icon="account-plus-outline" mode="text" textColor={CON.accent} onPress={() => setAdding({ name: "", trade: "", wage: "" })}>
               {tx("Add a worker")}
             </Button>
+
+            {(data?.attendancePhoto || (data?.attendancePhotos ?? 0) > 0) && (
+              <Card>
+                <ConPhotos projectId={projectId} date={date} entity="Attendance" title="Attendance photo" onMessage={setMessage} />
+                <Text style={{ color: c.textMuted, fontSize: 12, marginTop: 6 }}>
+                  {tx("Take one photo of the workers at the site. Tell them first that it is for the attendance record.")}
+                </Text>
+              </Card>
+            )}
+
+            {isAdmin && data?.proofs && data.proofs.length > 0 && (
+              <Card>
+                <Text style={{ color: c.text, fontWeight: "800", marginBottom: 6 }}>📍 {tx("Where attendance was saved")}</Text>
+                {data.proofs.map((p) => (
+                  <Text key={p.id} style={{ color: p.distanceM != null && p.distanceM > 500 ? CON.red : c.text, marginBottom: 2 }}>
+                    {p.by} · {new Date(p.takenAt).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" })}
+                    {p.distanceM != null
+                      ? ` · ${p.distanceM <= 300 ? `✅ ${tx("at the site")}` : `${distanceText(p.distanceM)} ${tx("from the site")}`}`
+                      : ` · ${tx("site location not set")}`}
+                  </Text>
+                ))}
+                {!data.hasSiteLocation && (
+                  <Text style={{ color: c.textMuted, fontSize: 12, marginTop: 4 }}>
+                    {tx("Set the site location on the project form (Edit project) while standing at the site.")}
+                  </Text>
+                )}
+              </Card>
+            )}
+            {date === dayKey() && (
+              <Text style={{ color: c.textMuted, fontSize: 12, textAlign: "center", marginTop: 4 }}>
+                📍 {tx("When you save, this phone's location is noted once, so the owner can see attendance was marked at the site.")}
+              </Text>
+            )}
           </>
         )}
       </ScrollView>

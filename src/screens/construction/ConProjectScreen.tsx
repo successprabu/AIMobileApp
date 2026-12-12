@@ -1,5 +1,5 @@
 import React, { useCallback, useLayoutEffect, useState } from "react";
-import { ActivityIndicator, RefreshControl, ScrollView, View } from "react-native";
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, View } from "react-native";
 import { Button, IconButton, ProgressBar, Snackbar, Text } from "react-native-paper";
 import { useFocusEffect } from "@react-navigation/native";
 import type { MainStackProps } from "../../navigation/types";
@@ -9,6 +9,7 @@ import { getProjectDashboard, type ProjectDashboard } from "../../api/constructi
 import { formatInr } from "../../utils/formatCurrency";
 import { ActionTile, CON, Card, OfflineNote, Pill, reportColor, SectionTitle, Stat, SyncStrip, styles } from "../../components/construction/ConUi";
 import ConProjectNav from "../../components/construction/ConProjectNav";
+import { budgetColor } from "./ConCostsScreen";
 
 /** One site: today's numbers and the day's jobs, one tap each. */
 export default function ConProjectScreen({ navigation, route }: MainStackProps<"ConProject">) {
@@ -56,6 +57,10 @@ export default function ConProjectScreen({ navigation, route }: MainStackProps<"
     wages: () => navigation.navigate("ConLabour", { projectId }),
     timeline: () => navigation.navigate("ConTimeline", { projectId }),
     period: () => navigation.navigate("ConPeriodReport", { projectId }),
+    expenses: () => navigation.navigate("ConExpenses", { projectId }),
+    costs: () => navigation.navigate("ConCosts", { projectId }),
+    parties: () => navigation.navigate("ConParties", { projectId }),
+    history: () => navigation.navigate("ConHistory", { projectId }),
   };
 
   return (
@@ -106,11 +111,36 @@ export default function ConProjectScreen({ navigation, route }: MainStackProps<"
               <ActionTile icon="file-document-multiple-outline" label={`🗂️ ${tx("Past reports")}`} hint={tx("Every day's diary")} color="#7c3aed" onPress={go.reports} />
               <ActionTile icon="timeline-clock-outline" label={`🕒 ${tx("Timeline")}`} hint={tx("Everything that happened")} color="#0891b2" onPress={go.timeline} />
               <ActionTile icon="file-chart-outline" label={`📊 ${tx("Week / month")}`} hint={tx("Report to share")} color="#4f46e5" onPress={go.period} />
+              <ActionTile icon="receipt" label={`🧾 ${tx("Expenses")}`} hint={tx("Machine hire, diesel, transport")} color={CON.sky} onPress={go.expenses} />
               {d.isAdmin && <ActionTile icon="cash-multiple" label={`💰 ${tx("Wages")}`} hint={tx("Pay and balances")} color={CON.green} onPress={go.wages} />}
+              {d.isAdmin && <ActionTile icon="chart-donut" label={`📊 ${tx("Budget and costs")}`} hint={tx("Spent against the budget")} color={CON.red} onPress={go.costs} />}
+              {d.isAdmin && <ActionTile icon="handshake-outline" label={`🤝 ${tx("Subcontractors")}`} hint={tx("Bills, suppliers, dues")} color="#7c3aed" onPress={go.parties} />}
+              {d.isAdmin && <ActionTile icon="history" label={`🕘 ${tx("Change history")}`} hint={tx("Who changed what")} color={CON.steel} onPress={go.history} />}
             </View>
 
             {d.isAdmin && (
               <>
+                {d.costs && (
+                  <>
+                    <SectionTitle icon="bank-outline" text={`💰 ${tx("Spent so far")}`} color={budgetColor(d.costs.budgetPct)} />
+                    <Pressable onPress={go.costs} accessibilityRole="button" accessibilityLabel={tx("Budget and costs")}>
+                      <Card>
+                        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                          <Text style={{ color: c.text, fontWeight: "900", fontSize: 20, flex: 1 }}>{formatInr(d.costs.spent)}</Text>
+                          {d.costs.budgetPct != null && <Pill text={`${d.costs.budgetPct}% ${tx("of budget")}`} color={budgetColor(d.costs.budgetPct)} />}
+                        </View>
+                        {!!d.project.budget && (
+                          <ProgressBar progress={Math.min(1, d.costs.spent / d.project.budget)} color={budgetColor(d.costs.budgetPct)}
+                            style={{ height: 10, borderRadius: 5, marginTop: 8 }} />
+                        )}
+                        <Text style={{ color: c.textMuted, marginTop: 6, fontSize: 13 }}>
+                          👷 {formatInr(d.costs.labour)} · 🧱 {formatInr(d.costs.materials)} · 🤝 {formatInr(d.costs.subcontract)} · 🧾 {formatInr(d.costs.expenses)}
+                        </Text>
+                        {!d.project.budget && <Text style={{ color: c.textMuted, fontSize: 12, marginTop: 4 }}>{tx("No budget set. Add one on the project to see how much is left.")}</Text>}
+                      </Card>
+                    </Pressable>
+                  </>
+                )}
                 <SectionTitle icon="chart-line" text={tx("Labour cost")} color={CON.green} />
                 <View style={[styles.grid, { marginBottom: 14 }]}>
                   <Stat icon="calendar-week" value={formatInr(d.labourWeek)} label={tx("Last 7 days")} color={CON.green} />
@@ -147,6 +177,7 @@ export default function ConProjectScreen({ navigation, route }: MainStackProps<"
               <Line text={tx("Overdue tasks")} value={d.overdueTasks} bad={d.overdueTasks > 0} onPress={go.tasks} />
               <Line text={tx("Issues causing delay")} value={d.delays} bad={d.delays > 0} onPress={go.issues} />
               <Line text={tx("Workers absent today")} value={d.today.absent} onPress={go.attendance} />
+              <Line text={tx("Materials running low")} value={d.lowStock ?? 0} bad={(d.lowStock ?? 0) > 0} onPress={go.materials} />
             </Card>
 
             {d.stock.length > 0 && (
@@ -155,8 +186,8 @@ export default function ConProjectScreen({ navigation, route }: MainStackProps<"
                 <Card>
                   {d.stock.map((s) => (
                     <View key={s.materialId} style={[styles.row, { borderColor: c.border }]}>
-                      <Text style={{ color: c.text, flex: 1, fontWeight: "600" }}>{s.name}</Text>
-                      <Text style={{ color: s.balance < 0 ? CON.red : c.text, fontWeight: "800" }}>{fmtQty(s.balance)} {s.unit}</Text>
+                      <Text style={{ color: c.text, flex: 1, fontWeight: "600" }}>{s.name}{s.low ? ` ⚠️ ${tx("Low")}` : ""}</Text>
+                      <Text style={{ color: s.balance < 0 || s.low ? CON.red : c.text, fontWeight: "800" }}>{fmtQty(s.balance)} {s.unit}</Text>
                     </View>
                   ))}
                 </Card>

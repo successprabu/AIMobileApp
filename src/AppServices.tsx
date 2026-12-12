@@ -124,6 +124,11 @@ export default function AppServices() {
         const projectId = Number(data.projectId) || 0;
         const con: [string, object] | null =
           data.screen === "con-report" && projectId ? ["ConDailyReport", { projectId, date: data.date }]
+          : data.screen === "con-project" && projectId ? ["ConProject", { projectId }]
+          : data.screen === "con-attendance" && projectId ? ["ConAttendance", { projectId, date: data.date }]
+          : data.screen === "con-expenses" && projectId ? ["ConExpenses", { projectId }]
+          : data.screen === "con-costs" ? ["ConCosts", projectId ? { projectId } : {}]
+          : data.screen === "con-home" ? ["Dashboard", {}]
           : data.screen === "con-tasks" && projectId ? ["ConTasks", { projectId, kind: data.kind === "Issue" ? "Issue" : "Task" }]
           : data.screen === "social-post" && Number(data.postId) ? ["Post", { postId: Number(data.postId) }]
           : null;

@@ -6,7 +6,8 @@ import DateTimePicker, { type DateTimePickerEvent } from "@react-native-communit
 import type { MainStackProps } from "../../navigation/types";
 import { useAppTheme } from "../../hooks/useAppTheme";
 import { useTx } from "../../i18n/site";
-import { dayKey, getProjects, listConStaff, newRef, saveProject, type ConStaff } from "../../api/construction";
+import { dayKey, getProjects, listConStaff, newRef, saveProject, setSiteLocation, type ConStaff } from "../../api/construction";
+import { currentSpot } from "../../construction/location";
 import { CON, Card, styles } from "../../components/construction/ConUi";
 
 type Form = {
@@ -22,6 +23,7 @@ type Form = {
   budget: string;
   status: "Active" | "OnHold" | "Completed";
   isActive: boolean;
+  attendancePhoto: boolean;
 };
 
 const STATUSES = [
@@ -38,8 +40,10 @@ export default function ConProjectFormScreen({ navigation, route }: MainStackPro
   const tx = useTx();
   const [form, setForm] = useState<Form>({
     id: 0, clientRef: newRef(), name: "", code: "", clientName: "", address: "", city: "", startDate: dayKey(), endDate: null,
-    budget: "", status: "Active", isActive: true,
+    budget: "", status: "Active", isActive: true, attendancePhoto: false,
   });
+  const [hasSite, setHasSite] = useState(false);
+  const [locating, setLocating] = useState(false);
   const [picking, setPicking] = useState<"startDate" | "endDate" | null>(null);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
@@ -69,8 +73,9 @@ export default function ConProjectFormScreen({ navigation, route }: MainStackPro
       setForm({
         id: p.id, clientRef: p.clientRef ?? newRef(), name: p.name, code: p.code ?? "", clientName: p.clientName ?? "", address: p.address ?? "",
         city: p.city ?? "", startDate: p.startDate ? p.startDate.slice(0, 10) : null, endDate: p.endDate ? p.endDate.slice(0, 10) : null,
-        budget: p.budget ? String(p.budget) : "", status: p.status, isActive: p.isActive,
+        budget: p.budget ? String(p.budget) : "", status: p.status, isActive: p.isActive, attendancePhoto: !!p.attendancePhoto,
       });
+      setHasSite(!!p.hasSiteLocation);
     });
   }, [projectId]);
 
@@ -89,6 +94,21 @@ export default function ConProjectFormScreen({ navigation, route }: MainStackPro
     setSaving(false);
     setMessage(tx(r.message));
     if (r.ok) setTimeout(() => navigation.goBack(), 600);
+  };
+
+  /** Saves where the admin is standing as the site's location (for attendance proof). */
+  const markSite = async () => {
+    if (!form.id) return;
+    setLocating(true);
+    const spot = await currentSpot(15000);
+    if (!spot) {
+      setLocating(false);
+      return setMessage(tx("The location could not be read. Turn on location and allow it for My Success."));
+    }
+    const r = await setSiteLocation(form.id, spot.lat, spot.lng);
+    setLocating(false);
+    setMessage(tx(r.message));
+    if (r.ok) setHasSite(true);
   };
 
   const dateLabel = (v: string | null) => (v ? new Date(`${v}T00:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : tx("Not set"));
@@ -131,6 +151,28 @@ export default function ConProjectFormScreen({ navigation, route }: MainStackPro
               </View>
             )}
           </View>
+        </Card>
+
+        <Card>
+          <Text style={{ color: c.text, fontWeight: "800", marginBottom: 8 }}>📍 {tx("Attendance proof")}</Text>
+          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
+            <Text style={{ color: c.text, flex: 1 }}>{tx("Ask for a photo of the workers with attendance")}</Text>
+            <Switch value={form.attendancePhoto} onValueChange={(v) => set("attendancePhoto", v)} />
+          </View>
+          {form.id > 0 ? (
+            <View style={{ marginTop: 10, gap: 6 }}>
+              <Text style={{ color: c.textMuted, fontSize: 13 }}>
+                {hasSite
+                  ? `✅ ${tx("Site location saved. Attendance shows how far from the site it was marked.")}`
+                  : tx("Stand at the site and save its location. Attendance then shows how far from the site it was marked.")}
+              </Text>
+              <Button mode="outlined" icon="crosshairs-gps" onPress={() => void markSite()} loading={locating} disabled={locating} style={{ alignSelf: "flex-start" }}>
+                {tx(hasSite ? "Update site location (I am at the site)" : "Save site location (I am at the site)")}
+              </Button>
+            </View>
+          ) : (
+            <Text style={{ color: c.textMuted, fontSize: 13, marginTop: 8 }}>{tx("After saving the project, open it again here to save the site location.")}</Text>
+          )}
         </Card>
 
         <Card>
