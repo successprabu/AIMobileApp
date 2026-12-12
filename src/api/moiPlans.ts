@@ -45,6 +45,10 @@ export const passOrder = (functionId: number) =>
 export const planOrder = (plan: "standard" | "premium") =>
   call<{ orderId: string; payUrl: string }>("post", "Payment/apporder", { plan, billingCycle: "yearly" });
 
+/** Any plan in the server's price list (e.g. construction-yearly): returns the pay link to open in the browser. */
+export const appOrder = (plan: string, billingCycle: "monthly" | "yearly") =>
+  call<{ orderId: string; payUrl: string }>("post", "Payment/apporder", { plan, billingCycle });
+
 export const getBrand = () => call<{ premium: boolean; canEdit: boolean; saved: Brand | null; brand: Brand | null }>("get", "MoiPlus/Brand");
 export const saveBrand = (b: Brand) => call<Brand | null>("post", "MoiPlus/Brand", b);
 
