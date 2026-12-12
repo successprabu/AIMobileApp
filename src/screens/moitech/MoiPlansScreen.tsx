@@ -8,6 +8,7 @@ import { useTx } from "../../i18n/site";
 import { forgetPrintBrand, getBrand, getMoiPlans, passOrder, planOrder, saveBrand, type Brand, type MoiPlanInfo } from "../../api/moiPlans";
 import { MOI_COMPARE, MOI_PLANS, PASS_TERMS } from "../../constants/moiPlans";
 import { moiStyles, dayText } from "./moiUi";
+import InvoiceList from "../../components/InvoiceList";
 
 const inr = (n: number) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 
@@ -113,6 +114,8 @@ export default function MoiPlansScreen() {
             )}
           </View>
         )}
+
+        {info?.owner && <InvoiceList product="moitech" />}
 
         {MOI_PLANS.map((p) => (
           <View key={p.id} style={[moiStyles.card, { backgroundColor: c.card, borderTopWidth: 4, borderTopColor: p.color }]}>

@@ -49,6 +49,10 @@ export const planOrder = (plan: "standard" | "premium") =>
 export const appOrder = (plan: string, billingCycle: "monthly" | "yearly") =>
   call<{ orderId: string; payUrl: string }>("post", "Payment/apporder", { plan, billingCycle });
 
+export type Invoice = { orderId: string; number: string; date: string; item: string; amount: number; url: string };
+/** The signed-in owner's paid plans and passes with invoice links (one product). */
+export const myInvoices = (product: "moitech" | "mahal" | "construction") => call<Invoice[]>("get", `Payment/myinvoices?product=${product}`);
+
 export const getBrand = () => call<{ premium: boolean; canEdit: boolean; saved: Brand | null; brand: Brand | null }>("get", "MoiPlus/Brand");
 export const saveBrand = (b: Brand) => call<Brand | null>("post", "MoiPlus/Brand", b);
 
