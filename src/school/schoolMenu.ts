@@ -59,6 +59,7 @@ export const SCHOOL_MENU: { section: string; items: MenuItem[] }[] = [
       { key: "fees", label: "Fees", emoji: "💰", tint: "#d1fae5", perms: ["fees.view", "fees.collect"], screen: "SchoolFees" },
       { key: "att", label: "Attendance", emoji: "✅", tint: "#dcfce7", perms: ["attendance.students", "attendance.staff"], screen: "SchoolAttendance" },
       { key: "marks", label: "Marks", emoji: "📝", tint: "#e0e7ff", perms: ["marks.view", "marks.manage"], screen: "SchoolMarks" },
+      { key: "tests", label: "Online tests", emoji: "🧪", tint: "#dcfce7", perms: ["marks.manage", "circulars", "marks.view"], web: "tests" },
       { key: "post", label: "Circulars & homework", emoji: "📚", tint: "#fef3c7", perms: ["circulars", "marks.manage", "students.manage"], screen: "SchoolPost" },
       { key: "leaves", label: "Leave requests", emoji: "🗓️", tint: "#fef3c7", perms: ["attendance.students"], screen: "SchoolLeaves" },
       { key: "msgs", label: "Parent messages", emoji: "💬", tint: "#dcfce7", perms: ["circulars"], screen: "SchoolMessages" },
@@ -85,6 +86,8 @@ export const SCHOOL_MENU: { section: string; items: MenuItem[] }[] = [
   {
     section: "Administration",
     items: [
+      { key: "salary", label: "Staff salary", emoji: "💼", tint: "#ecfdf5", perms: ["payroll"], web: "salary" },
+      { key: "payslips", label: "My pay slips", emoji: "🧾", tint: "#f1f5f9", perms: ["dashboard", "students.view", "attendance.students", "attendance.staff", "marks.view", "circulars", "fees.view"], web: "my-payslips" },
       { key: "users", label: "Staff & logins", emoji: "👥", tint: "#f1f5f9", perms: ["users.manage"], screen: "SchoolUsers" },
       { key: "pay", label: "Online payments", emoji: "💳", tint: "#ecfdf5", perms: ["settings.manage"], screen: "SchoolOnlinePayments" },
       { key: "settings", label: "School settings", emoji: "⚙️", tint: "#f1f5f9", perms: ["settings.manage"], screen: "SchoolSettings" },
