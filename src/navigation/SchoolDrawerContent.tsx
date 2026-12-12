@@ -23,6 +23,7 @@ const PARENT_ITEMS: { label: string; emoji: string; section?: ParentSection; scr
   { label: "Class timetable", emoji: "🕘", screen: "SchoolTimetable" },
   { label: "School calendar", emoji: "📅", screen: "SchoolCalendar" },
   { label: "Food menu", emoji: "🍎", screen: "SchoolFood" },
+  { label: "Online tests", emoji: "📝", screen: "ParentTests" },
   { label: "Ask for leave", emoji: "🗓️", screen: "ParentLeave" },
   { label: "Messages to school", emoji: "💬", screen: "ParentMessages" },
   { label: "Bus", emoji: "🚌", section: "bus" },

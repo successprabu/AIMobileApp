@@ -463,6 +463,15 @@ export default function ParentHomeScreen() {
             )}
           </Section>
 
+          <Pressable onPress={() => openSchoolScreen("ParentTests")} style={[styles.post, { flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 12 }]} accessibilityRole="button">
+            <Text style={{ fontSize: 26 }}>📝</Text>
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: c.text, fontWeight: "800" }}>Online tests</Text>
+              <Text style={styles.small}>Tests from the class teacher, marked right away</Text>
+            </View>
+            <MaterialCommunityIcons name="chevron-right" size={22} color={c.textMuted} />
+          </Pressable>
+
           <View onLayout={spot("ask")} />
           <Pressable onPress={() => openSchoolScreen("ParentAsk")} style={[styles.post, { flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 12 }]} accessibilityRole="button">
             <Text style={{ fontSize: 26 }}>🤖</Text>
