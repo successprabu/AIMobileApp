@@ -20,6 +20,8 @@ const LOOK: Record<ConEventType, { emoji: string; color: string }> = {
   done: { emoji: "✅", color: CON.green },
   photo: { emoji: "📸", color: "#db2777" },
   payment: { emoji: "💰", color: CON.green },
+  expense: { emoji: "🧾", color: CON.sky },
+  bill: { emoji: "🤝", color: "#7c3aed" },
 };
 
 const RANGES = [7, 14, 30];
