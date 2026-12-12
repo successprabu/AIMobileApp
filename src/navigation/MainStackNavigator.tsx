@@ -16,6 +16,7 @@ import NewPostScreen from "../screens/social/NewPostScreen";
 import MoiBookScreen from "../screens/moitech/MoiBookScreen";
 import InvitationsScreen from "../screens/moitech/InvitationsScreen";
 import OldNotebooksScreen from "../screens/moitech/OldNotebooksScreen";
+import MoiPlansScreen from "../screens/moitech/MoiPlansScreen";
 import PartnerScreen from "../screens/moitech/PartnerScreen";
 import ChangePasswordScreen from "../screens/ChangePasswordScreen";
 import HistoryScreen from "../screens/HistoryScreen";
@@ -126,6 +127,7 @@ export default function MainStackNavigator() {
       <Stack.Screen name="MoiBook" component={MoiBookScreen} />
       <Stack.Screen name="Invitations" component={InvitationsScreen} />
       <Stack.Screen name="OldNotebooks" component={OldNotebooksScreen} />
+      <Stack.Screen name="MoiPlans" component={MoiPlansScreen} />
       <Stack.Screen name="Partner" component={PartnerScreen} />
       <Stack.Screen name="ChangePassword" component={ChangePasswordScreen} />
       <Stack.Screen name="History" component={HistoryScreen} />

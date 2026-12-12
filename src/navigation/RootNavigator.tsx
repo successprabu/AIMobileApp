@@ -14,6 +14,7 @@ import AppDrawerNavigator from "./AppDrawerNavigator";
 import type { AuthStackParamList } from "../screens/RegistrationScreen";
 import ForgotPasswordScreen from "../screens/ForgotPasswordScreen";
 import { HeaderBackground, HeaderTitle } from "../components/ui/AppBars";
+import PlanLimitDialog from "../components/PlanLimitDialog";
 
 const Stack = createNativeStackNavigator<AuthStackParamList>();
 
@@ -45,6 +46,8 @@ export default function RootNavigator() {
 
   return (
     <NavigationContainer ref={navigationRef} theme={navTheme}>
+      {/* DigiMoi: a save refused for plan reasons explains why and opens Plans and prices. */}
+      {user && <PlanLimitDialog />}
       {user && school && !activeApp ? (
         // Signed in to both DigiMoi / Mahal and School: ask which to open.
         <AppChooserScreen />

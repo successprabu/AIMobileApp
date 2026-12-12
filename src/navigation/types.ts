@@ -50,6 +50,7 @@ export type MainStackParamList = {
   MoiBook: undefined;
   Invitations: undefined;
   OldNotebooks: undefined;
+  MoiPlans: { functionId?: number } | undefined;
   Partner: undefined;
   ChangePassword: undefined;
   History: { action?: string } | undefined;

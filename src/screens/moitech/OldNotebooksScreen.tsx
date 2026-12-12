@@ -1,5 +1,5 @@
 import React, { useCallback, useLayoutEffect, useState } from "react";
-import { ActivityIndicator, Linking, RefreshControl, ScrollView, View } from "react-native";
+import { ActivityIndicator, RefreshControl, ScrollView, View } from "react-native";
 import { Button, FAB, IconButton, ProgressBar, Snackbar, Text, TextInput } from "react-native-paper";
 import * as ImagePicker from "expo-image-picker";
 import * as ImageManipulator from "expo-image-manipulator";
@@ -7,7 +7,7 @@ import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import { useAppTheme } from "../../hooks/useAppTheme";
 import { useTx } from "../../i18n/site";
 import Sheet from "../../components/ui/Sheet";
-import { addNotebook, inr, listNotebooks, readNotebookPage, saveNotebook, SITE, type Notebook, type NotebookRow } from "../../api/moitech";
+import { addNotebook, inr, listNotebooks, readNotebookPage, saveNotebook, type Notebook, type NotebookRow } from "../../api/moitech";
 import { dayText, Empty, moiStyles } from "./moiUi";
 
 type Row = NotebookRow & { key: string };
@@ -18,7 +18,8 @@ export default function OldNotebooksScreen() {
   const c = theme.colors;
   const tx = useTx();
   const navigation = useNavigation();
-  const [data, setData] = useState<{ items: Notebook[]; allowed: boolean; aiOn: boolean } | null>(null);
+  const [data, setData] = useState<{ items: Notebook[]; allowed: boolean; aiOn: boolean; aiAllowed?: boolean; aiPagesLeft?: number } | null>(null);
+  const navigationAny = navigation as unknown as { navigate: (n: string, p?: object) => void };
   const [open, setOpen] = useState<Notebook | null>(null);
   const [rows, setRows] = useState<Row[]>([]);
   const [progress, setProgress] = useState<{ n: number; of: number } | null>(null);
@@ -79,7 +80,8 @@ export default function OldNotebooksScreen() {
     setRows((old) => old.map((x) => (x.key === key ? { ...x, [k]: k === "amount" || k === "oldAmount" ? Number(v.replace(/[^\d.]/g, "")) || 0 : v } : x)));
   const save = async () => {
     if (!open) return;
-    const r = await saveNotebook(open.id, rows.map(({ key, ...x }) => x));
+    const filled = rows.filter((x) => String(x.name || "").trim() && Number(x.amount) > 0);
+    const r = await saveNotebook(open.id, filled.map(({ key, ...x }) => ({ ...x, amount: Number(x.amount) || 0, oldAmount: Number(x.oldAmount) || 0 })));
     if (!r.ok) return setMessage(tx(r.message));
     setMessage(tx("{{n}} entries saved.", { n: r.data?.saved ?? rows.length }));
     setRows([]);
@@ -87,24 +89,40 @@ export default function OldNotebooksScreen() {
     void load();
   };
 
+  const aiAllowed = data?.aiAllowed ?? true;
+  // Typing by hand (Standard and Premium): add empty rows, 10 at a time.
+  const addBlank = () =>
+    setRows((old) => [
+      ...old,
+      ...Array.from({ length: 10 }, (_, i) => ({ key: `${Date.now()}-${i}-${Math.random()}`, villageName: old[old.length - 1]?.villageName ?? "", initial: "", name: "", amount: 0, oldAmount: 0, phoneNo: "" })),
+    ]);
+
   if (open) {
     const total = rows.reduce((s, r) => s + (Number(r.amount) || 0), 0);
     return (
       <View style={{ flex: 1, backgroundColor: c.background }}>
         <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
           <Button icon="arrow-left" compact onPress={() => setOpen(null)} style={{ alignSelf: "flex-start" }}>{tx("Old moi notebooks")}</Button>
-          <Text style={{ color: c.textMuted, marginVertical: 8 }}>{tx("Photograph each page in good light. AI reads the entries; check them before saving.")}</Text>
+          <Text style={{ color: c.textMuted, marginVertical: 8 }}>{tx(aiAllowed ? "Photograph each page in good light. AI reads the entries; check them before saving." : "Type the entries from the notebook page by page, then save.")}</Text>
           <View style={moiStyles.wrap}>
-            <Button mode="contained" icon="camera" disabled={!!progress} onPress={() => void pick(true)}>{tx("Camera")}</Button>
-            <Button mode="outlined" icon="image-multiple" disabled={!!progress} onPress={() => void pick(false)}>{tx("Add page photos")}</Button>
+            <Button mode="outlined" icon="keyboard-outline" disabled={!!progress} onPress={addBlank}>{tx("Type entries")}</Button>
+            {aiAllowed ? (
+              <>
+                <Button mode="contained" icon="camera" disabled={!!progress} onPress={() => void pick(true)}>{tx("Camera")}</Button>
+                <Button mode="outlined" icon="image-multiple" disabled={!!progress} onPress={() => void pick(false)}>{tx("Add page photos")}</Button>
+              </>
+            ) : (
+              <Button mode="contained" icon="camera" buttonColor="#d97706" onPress={() => navigationAny.navigate("MoiPlans")}>{tx("Read photos with AI · Premium")}</Button>
+            )}
           </View>
+          {aiAllowed && data?.aiPagesLeft != null && <Text style={{ color: c.textMuted, fontSize: 12, marginTop: 4 }}>{tx("{{n}} AI pages left this year", { n: data.aiPagesLeft })}</Text>}
           {progress && (
             <View style={{ marginVertical: 10 }}>
               <Text style={{ color: c.text }}>{tx("Reading page {{n}} of {{of}}…", progress)}</Text>
               <ProgressBar indeterminate color={c.primary} />
             </View>
           )}
-          {rows.length === 0 ? <Empty icon="notebook-outline" title={tx("No entries yet")} text={tx("Add photos of the notebook pages. You can add many pages at once.")} /> : (
+          {rows.length === 0 ? <Empty icon="notebook-outline" title={tx("No entries yet")} text={tx(aiAllowed ? "Add photos of the notebook pages. You can add many pages at once." : "Tap Type entries to add rows, then type each giver from the notebook.")} /> : (
             <>
               <Text style={{ color: c.text, fontWeight: "800", marginVertical: 10 }}>{rows.length} · {inr(total)}</Text>
               {rows.map((r) => (
@@ -139,7 +157,7 @@ export default function OldNotebooksScreen() {
         {data && !data.allowed && (
           <View style={[moiStyles.card, { backgroundColor: c.card, gap: 8 }]}>
             <Text style={{ color: c.text }}>{tx("Old notebook import comes with the Standard and Premium plans. Choose a plan to use it.")}</Text>
-            <Button mode="contained" onPress={() => void Linking.openURL(`${SITE}/pricing?product=moitech`)}>{tx("Choose a plan")}</Button>
+            <Button mode="contained" onPress={() => navigationAny.navigate("MoiPlans")}>{tx("Choose a plan")}</Button>
           </View>
         )}
         {!data ? <ActivityIndicator color={c.primary} /> : data.items.length === 0 ? (

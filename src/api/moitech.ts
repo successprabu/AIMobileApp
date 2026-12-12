@@ -72,7 +72,7 @@ export const getInvite = (functionId: number) => call<InviteInfo>("get", "MoiPlu
 
 export type Notebook = { id: number; functionName: string; functionDate: string; funPersionNames?: string | null; count: number; total: number };
 export type NotebookRow = { villageName: string; initial: string; name: string; amount: number; oldAmount: number; phoneNo: string };
-export const listNotebooks = () => call<{ items: Notebook[]; allowed: boolean; aiOn: boolean }>("get", "MoiPlus/Notebooks");
+export const listNotebooks = () => call<{ items: Notebook[]; allowed: boolean; aiOn: boolean; aiAllowed?: boolean; aiPagesLeft?: number }>("get", "MoiPlus/Notebooks");
 export const addNotebook = (n: { name: string; date: string; names?: string }) => call<Notebook>("post", "MoiPlus/Notebooks", n);
 export const readNotebookPage = (functionId: number, image: string, mediaType = "image/jpeg") =>
   call<{ rows: NotebookRow[]; note?: string | null }>("post", "MoiPlus/Notebooks/Read", { functionId, image, mediaType }, undefined, 120000);
