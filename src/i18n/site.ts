@@ -7,13 +7,19 @@ import kn from "./site/kn.json";
 import ml from "./site/ml.json";
 // Construction (SiteFlow) sentences, until the website has them too (the website's copy wins when it does).
 import conTa from "./site/construction.ta.json";
+import conHi from "./site/construction.hi.json";
+import conTe from "./site/construction.te.json";
+import conKn from "./site/construction.kn.json";
+import conMl from "./site/construction.ml.json";
 
 /**
  * Sentence dictionary shared with the website (Account_UI src/language/site/*.json): the English sentence is the key.
  * Use it for Mahal screens: const tx = useTx(); tx("Add expense"). Anything not in the dictionary shows in English.
  * When the website adds sentences, copy its site/*.json files here again.
  */
-const SITE_TEXT: Record<string, Record<string, string>> = { ta: { ...conTa, ...ta }, hi, te, kn, ml };
+const SITE_TEXT: Record<string, Record<string, string>> = {
+  ta: { ...conTa, ...ta }, hi: { ...conHi, ...hi }, te: { ...conTe, ...te }, kn: { ...conKn, ...kn }, ml: { ...conMl, ...ml },
+};
 
 type Vars = Record<string, string | number | null | undefined>;
 const fill = (s: string, vars?: Vars) =>
