@@ -107,6 +107,8 @@ export default function AppServices() {
           messages: parent ? ["ParentMessages"] : ["SchoolMessages"],
           fees: parent ? ["SchoolHome", { section: "fees", at: Date.now() }] : ["SchoolFees"],
           bus: ["SchoolHome", { section: "bus", at: Date.now() }],
+          attendance: parent ? ["SchoolHome", { section: "attendance", at: Date.now() }] : ["SchoolAttendance"],
+          dashboard: parent ? ["SchoolHome"] : ["SchoolDashboard"],
           enquiries: ["SchoolAdmissions"],
           applications: ["SchoolAdmissions"],
         };
