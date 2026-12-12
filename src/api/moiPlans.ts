@@ -27,8 +27,15 @@ export type MoiPlanInfo = {
   reason?: string | null;
   owner: boolean;
   functions: PlanFunction[];
-  prices: { pass: number; standardYearly: number; premiumYearly: number };
+  prices: { pass: number; standardYearly: number; premiumYearly: number; standardMonthly?: number };
   passDays: number;
+  /** When DigiMoi access ends (trial, 97-day pass or plan), whether it has, and the renew-by date customers are told. */
+  accessEnd?: string | null;
+  locked?: boolean;
+  keepDataUntil?: string | null;
+  /** Last day of a pass bought now (97 days from registration); false once that has passed. */
+  passEnds?: string;
+  passAvailable?: boolean;
   passHelpers: number;
   standardHelpers: number;
   aiPagesPerYear: number;
@@ -40,6 +47,10 @@ export const getMoiPlans = () => call<MoiPlanInfo>("get", "MoiPlus/Plans");
 /** Makes the pass order (the terms must be accepted) and returns the pay link to open in the browser. */
 export const passOrder = (functionId: number) =>
   call<{ orderId: string; payUrl: string }>("post", "MoiPlus/PassOrder", { functionId, acceptTerms: true });
+
+export type PlanStatus = { plan: string; paid: boolean; accessEnd?: string | null; locked?: boolean; keepDataUntil?: string | null; passAvailableUntil?: string | null };
+/** DigiMoi plan status of the signed-in user (null data for other products). */
+export const getPlanStatus = () => call<PlanStatus | null>("get", "Plan/Status");
 
 /** Standard or Premium, yearly: returns the pay link to open in the browser. */
 export const planOrder = (plan: "standard" | "premium") =>

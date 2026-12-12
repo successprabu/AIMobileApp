@@ -21,6 +21,8 @@ import { useThemedInputProps } from "../hooks/useThemedInputProps";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AuthCard, AuthHero, PillButton, PopCheck, Rise, StepBar } from "../components/ui/AuthUi";
+import { useTx } from "../i18n/site";
+import { ACCESS_TERMS } from "../constants/moiPlans";
 import { product as productInfo } from "../constants/products";
 import { passwordProblem } from "../utils/password";
 
@@ -85,6 +87,8 @@ export default function RegistrationScreen({ navigation, route }: Props) {
     : { label: "DigiMoi", icon: "hand-heart-outline" as const, color: "#6366f1" };
   const insets = useSafeAreaInsets();
   const { t } = useTranslation();
+  const tx = useTx();
+  const [agreeTerms, setAgreeTerms] = useState(false);
   const { theme } = useAppTheme();
   const c = theme.colors;
   const inputTheme = useThemedInputProps();
@@ -409,12 +413,25 @@ export default function RegistrationScreen({ navigation, route }: Props) {
             </Rise>
           ) : null}
 
+          {!mahal && !construction ? (
+            <View style={{ backgroundColor: "#eef2ff", borderRadius: 14, padding: 12, marginTop: 8, gap: 4 }}>
+              <Text style={{ color: "#3730a3", fontWeight: "800" }}>{tx("How long DigiMoi stays open")}</Text>
+              {ACCESS_TERMS.map((x) => (
+                <Text key={x} style={{ color: "#3730a3", fontSize: 13 }}>• {tx(x)}</Text>
+              ))}
+              <View style={styles.checkRow}>
+                <Checkbox status={agreeTerms ? "checked" : "unchecked"} onPress={() => setAgreeTerms((a) => !a)} color={c.primary} />
+                <Text style={{ color: "#3730a3", fontWeight: "700", flex: 1 }} onPress={() => setAgreeTerms((a) => !a)}>{tx("I have read this and I agree.")}</Text>
+              </View>
+            </View>
+          ) : null}
+
           <PillButton
             label={t("register")}
             icon="account-plus"
             onPress={() => void handleRegister()}
             loading={submitting}
-            disabled={!otpVerified || submitting}
+            disabled={!otpVerified || submitting || (!mahal && !construction && !agreeTerms)}
             style={styles.registerBtn}
           />
         </AuthCard>

@@ -21,7 +21,7 @@ export const MOI_PLANS: MoiPlanCard[] = [
   },
   {
     id: "pass", name: "Function Pass", price: 299, period: "once, for one function", description: "For one wedding or function", emoji: "🎟️", color: "#DC2626",
-    features: [[true, "Unlimited entries for that function"], [true, "Up to 5 helper users"], [true, "All function-day features"], [true, "Open until 90 days after the function"], [true, "Records and reports kept forever"], [false, "Moi to return and reminders"]],
+    features: [[true, "Unlimited entries for that function"], [true, "Up to 5 helper users"], [true, "All function-day features"], [true, "97 days from registration (7-day trial + 90 days)"], [true, "Then ₹149 a month or a yearly plan"], [false, "Moi to return and reminders"]],
   },
   {
     id: "standard", name: "Standard", price: 999, period: "/year", description: "For families with several functions a year", emoji: "⭐", color: "#10B981",
@@ -35,6 +35,7 @@ export const MOI_PLANS: MoiPlanCard[] = [
 
 /** Label, then Free trial, Pass, Standard, Premium. */
 export const MOI_COMPARE: [string, ...(boolean | string)[]][] = [
+  ["How long DigiMoi stays open", "7 days from registration", "97 days from registration", "1 year (or 1 month)", "1 year"],
   ["Functions", "1", "1", "Unlimited", "Unlimited"],
   ["Entries", "Up to 300", "Unlimited", "Unlimited", "Unlimited"],
   ["Helper users", "None", "Up to 5", "Up to 5", "Unlimited"],
@@ -48,13 +49,26 @@ export const MOI_COMPARE: [string, ...(boolean | string)[]][] = [
   ["AI: say the whole entry by voice", false, false, false, true],
   ["Your name on slips, moi book and thank-you cards", false, false, false, true],
   ["Moi given vs received by village and by year", false, false, false, true],
+  ["After it ends", "Locked until you renew", "Locked until you renew", "Locked until you renew", "Locked until you renew"],
+];
+
+/** Standard month by month, open once the trial, pass or plan has ended (the server checks). */
+export const MONTHLY_PRICE = 149;
+
+/** DigiMoi access and data terms (same as the website): sign-up, plans and the renew screen. */
+export const ACCESS_TERMS = [
+  "Free trial: 7 days from the day you register.",
+  "Function Pass (₹299): DigiMoi stays open for 97 days in total from the day you register (the 7-day trial + 90 days).",
+  "When your trial, pass or plan ends, DigiMoi is locked on web and mobile until you renew: ₹149 a month, or a yearly plan (Standard ₹999, Premium ₹1,999).",
+  "Renew within 3 months of the end date, otherwise your data will not be kept.",
 ];
 
 export const PASS_TERMS = [
   "The pass is for one function that you choose before paying. It cannot be moved to another function.",
   "After payment, that function takes unlimited entries straight away.",
-  "Entries stay open until 90 days after the function date (or 90 days from today if the function date has passed). After that the function is closed for new entries.",
-  "Your records, reports, PDF and Excel downloads and the moi book stay available forever.",
+  "The pass is valid for 97 days in total from the day you registered: the 7-day free trial plus 90 days. Buying the pass later does not move this date.",
+  "After the 97 days, DigiMoi cannot be used on web or mobile. To continue, pay ₹149 a month or choose a yearly plan (Standard ₹999 or Premium ₹1,999).",
+  "Renew within 3 months of the end date, otherwise your data will not be kept. Download your PDF and Excel reports and the moi book before the pass ends.",
   "You can add up to 5 helper users while the pass is active.",
   "This is a one-time payment. There is no AutoPay and no renewal.",
   "Your other functions stay on the free trial limits. For more functions, choose Standard or Premium. Moi to return and AI features are not part of the pass.",
