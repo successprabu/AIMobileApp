@@ -125,7 +125,7 @@ export default function AppServices() {
           : null;
         const screen = data.screen === "guest-entries" ? "GuestEntries" : data.screen === "mahal-bookings" ? "MahalBookings" : data.screen === "support" ? "Help" : data.screen === "moi-return" ? "MoiReturn"
           // Plan ending soon (PlanEndingReminderJob): the product's plan screen.
-          : data.screen === "moi-plans" ? "MoiPlans" : data.screen === "con-plan" ? "ConPlan" : data.screen === "mahal-plan" ? "MyMahals"
+          : data.screen === "moi-plans" ? "MoiPlans" : data.screen === "con-plan" ? "ConPlan" : data.screen === "mahal-plan" ? "MahalPlan"
           : con?.[0] ?? null;
         if (screen) {
           setTimeout(() => {
