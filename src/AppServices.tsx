@@ -123,7 +123,10 @@ export default function AppServices() {
           : data.screen === "con-tasks" && projectId ? ["ConTasks", { projectId, kind: data.kind === "Issue" ? "Issue" : "Task" }]
           : data.screen === "social-post" && Number(data.postId) ? ["Post", { postId: Number(data.postId) }]
           : null;
-        const screen = data.screen === "guest-entries" ? "GuestEntries" : data.screen === "mahal-bookings" ? "MahalBookings" : data.screen === "support" ? "Help" : data.screen === "moi-return" ? "MoiReturn" : con?.[0] ?? null;
+        const screen = data.screen === "guest-entries" ? "GuestEntries" : data.screen === "mahal-bookings" ? "MahalBookings" : data.screen === "support" ? "Help" : data.screen === "moi-return" ? "MoiReturn"
+          // Plan ending soon (PlanEndingReminderJob): the product's plan screen.
+          : data.screen === "moi-plans" ? "MoiPlans" : data.screen === "con-plan" ? "ConPlan" : data.screen === "mahal-plan" ? "MyMahals"
+          : con?.[0] ?? null;
         if (screen) {
           setTimeout(() => {
             if (navigationRef.isReady())

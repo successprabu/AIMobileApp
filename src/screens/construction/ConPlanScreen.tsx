@@ -10,6 +10,7 @@ import { useAuth } from "../../context/AuthContext";
 import { useTx } from "../../i18n/site";
 import { getConPlan, type ConPlan } from "../../api/construction";
 import { appOrder } from "../../api/moiPlans";
+import InvoiceList from "../../components/InvoiceList";
 import { formatInr } from "../../utils/formatCurrency";
 import { CON, Card, Pill } from "../../components/construction/ConUi";
 
@@ -121,6 +122,8 @@ export default function ConPlanScreen() {
           note={`${tx("Best value: 2 months free")} · ${tx("Save {{amount}} a year", { amount: formatInr(p.yearlySaving) })}`}
           extra={tx("Priority support and free setup")}
           onPress={() => void buy("yearly")} loading={busy === "yearly"} disabled={!!busy} button={tx("Choose Yearly")} />
+
+        {plan?.isAdmin && <InvoiceList product="construction" />}
 
         <Text style={{ color: c.textMuted, textAlign: "center", marginTop: 4 }}>
           🔒 {tx("Payment opens in your browser (Razorpay: UPI, card or net banking).")} {tx("Your plan switches on as soon as the payment goes through.")}
