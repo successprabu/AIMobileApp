@@ -91,7 +91,7 @@ export default function PlanLimitDialog() {
     return () => sub.remove();
   }, [moiUser]);
   useEffect(() => {
-    const update = () => setRoute(navigationRef.isReady() ? navigationRef.getCurrentRoute()?.name ?? "" : "");
+    const update = () => setRoute(navigationRef.isReady() ? (navigationRef.getCurrentRoute() as { name?: string } | undefined)?.name ?? "" : "");
     update();
     const unsub = navigationRef.addListener("state", update);
     return unsub;
