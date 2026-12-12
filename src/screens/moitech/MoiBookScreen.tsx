@@ -12,6 +12,7 @@ import { useAuth } from "../../context/AuthContext";
 import { useTx } from "../../i18n/site";
 import { fullName, getMoiBook, inr, type Book } from "../../api/moitech";
 import { Empty, esc, moiStyles, sharePdf } from "./moiUi";
+import { brandLine, printBrand, type Brand } from "../../api/moiPlans";
 
 const SYMBOL_LABEL: Record<CoverSymbol, string> = { pillaiyar: "உ", lamp: "🪔", om: "ஓம்", cross: "✝", crescent: "☪", none: "—" };
 const coverKey = (functionId: number) => `moiCover:${functionId}`;
@@ -40,6 +41,12 @@ export default function MoiBookScreen() {
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [cover, setCoverState] = useState<Cover | null>(null);
+  // Premium: the account's own name at the foot of the moi book and on each thank-you card.
+  const [brand, setBrand] = useState<Brand | null>(null);
+  useEffect(() => {
+    void printBrand().then(setBrand).catch(() => undefined);
+  }, []);
+  const byLine = brand?.name ? `<div style="margin-top:10px;text-align:center;font-size:11px;color:#555">${esc(brandLine(brand))}</div>` : "";
 
   useLayoutEffect(() => navigation.setOptions({ title: tx("Moi book") }), [navigation, tx]);
   const load = useCallback(async () => {
@@ -120,11 +127,11 @@ export default function MoiBookScreen() {
     await sharePdf(`<!doctype html><html><head><meta charset="utf-8"><style>${STYLE}${coverOn ? COVER_CSS : ""}</style></head><body>${front()}<h1>${esc(fn?.functionName)}</h1>
       <div class="sub">${esc([fn?.funPersionNames, longDay(fn?.functionDate), fn?.mahalName].filter(Boolean).join(" · "))}</div>
       <table><thead><tr><th>#</th><th>${esc(tx("Name"))}</th><th>${esc(tx("Mobile"))}</th><th>${esc(tx("Old moi"))}</th><th>${esc(tx("New moi"))}</th></tr></thead><tbody>${rows}</tbody></table>
-      <div class="grand">${esc(tx("Grand total"))}: ₹${num(grand)}</div></body></html>`, fn?.functionName ?? "Moi");
+      <div class="grand">${esc(tx("Grand total"))}: ₹${num(grand)}</div>${byLine}</body></html>`, fn?.functionName ?? "Moi");
   });
   const cards = () => run(async () => {
     const html = (data?.items ?? []).map((r) => `<div class="card"><div><div class="to">${esc(fullName(r))}</div><div>${esc(r.villageName)}</div></div>
-      <div>${esc(cardText)}</div>${showAmount === "yes" ? `<div class="amt">₹${num(r.amount)}</div>` : ""}<div style="font-size:12px">${esc(fn?.funPersionNames)}<br>${esc(fn?.functionName)} · ${esc(longDay(fn?.functionDate))}</div></div>`).join("");
+      <div>${esc(cardText)}</div>${showAmount === "yes" ? `<div class="amt">₹${num(r.amount)}</div>` : ""}<div style="font-size:12px">${esc(fn?.funPersionNames)}<br>${esc(fn?.functionName)} · ${esc(longDay(fn?.functionDate))}${byLine}</div></div>`).join("");
     await sharePdf(`<!doctype html><html><head><meta charset="utf-8"><style>${STYLE}</style></head><body><div class="cards">${html}</div></body></html>`, tx("Thank-you cards"));
   });
 

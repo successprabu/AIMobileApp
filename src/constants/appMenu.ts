@@ -118,6 +118,7 @@ export const APP_MENU: { key: string; titleKey: string; accent: string; items: M
     titleKey: "mobile_more",
     accent: "#74b9ff",
     items: [
+      { screen: "MoiPlans", titleKey: "Plans and prices", roles: ["AU", "NU"] },
       { screen: "Partner", titleKey: "partnerDashboard", roles: ["AU", "MU"] },
       { screen: "ThemeSettings", titleKey: "Theme Settings", roles: ALL },
       { screen: "ChangePassword", titleKey: "changePassword", roles: ALL },

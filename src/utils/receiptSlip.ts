@@ -1,3 +1,4 @@
+import { brandLine, printBrand, type Brand } from "../api/moiPlans";
 /**
  * Moi receipt slips for small thermal printers (58 mm or 80 mm roll), same layout as the website.
  * The slip is made as a PDF of the roll width and sent to Android's print window, so Tamil prints
@@ -55,7 +56,8 @@ const when = (d?: string) => {
   return (isNaN(x.getTime()) ? new Date() : x).toLocaleString("en-IN", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 };
 
-export function slipHtml(entry: SlipEntry, fn: SlipFunction, width: 58 | 80 = 58, labels: SlipLabels = {}): string {
+/** brand: the Premium print line, shown at the foot instead of MySuccess. */
+export function slipHtml(entry: SlipEntry, fn: SlipFunction, width: 58 | 80 = 58, labels: SlipLabels = {}, brand?: Brand | null): string {
   const L = { title: "Moi receipt", old: "Old", new: "New", total: "Total", paid: "Paid by", cash: "Cash", online: "Online", thanks: "Thank you for your blessings", ...labels };
   const mm = width === 80 ? 80 : 58;
   const no = entry.id ? `#${entry.id}` : entry.clientRef ? `#${String(entry.clientRef).slice(-6).toUpperCase()}` : "";
@@ -93,7 +95,7 @@ ${row(L.paid, entry.payMode === "Online" ? L.online : L.cash)}
 </table>
 <hr>
 <div class="c b">🙏 ${esc(L.thanks)}</div>
-<div class="c muted" style="margin-top:2mm">DigiMoi · mysuccessai.in</div>
+<div class="c muted" style="margin-top:2mm">${brand?.name ? esc(brandLine(brand)) : "DigiMoi · mysuccessai.in"}</div>
 </body></html>`;
 }
 
@@ -117,7 +119,8 @@ const MM_TO_PT = 72 / 25.4;
 /** Opens the print window with the slip. Returns an error message, or null. */
 export async function printSlip(entry: SlipEntry, fn: SlipFunction, settings: SlipSettings, labels?: SlipLabels): Promise<string | null> {
   try {
-    const html = slipHtml(entry, fn, settings.width, labels);
+    const brand = await printBrand().catch(() => null);
+    const html = slipHtml(entry, fn, settings.width, labels, brand);
     const { uri } = await Print.printToFileAsync({
       html,
       width: Math.round(settings.width * MM_TO_PT),
