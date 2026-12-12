@@ -70,6 +70,10 @@ export type MainStackParamList = {
   ConTimeline: { projectId: number };
   ConPeriodReport: { projectId: number };
   ConPlan: undefined;
+  ConExpenses: { projectId?: number } | undefined;
+  ConCosts: { projectId?: number } | undefined;
+  ConParties: { type?: "Subcontractor" | "Supplier"; projectId?: number } | undefined;
+  ConHistory: { projectId?: number } | undefined;
 };
 
 export type MainStackProps<T extends keyof MainStackParamList> =

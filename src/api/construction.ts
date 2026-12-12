@@ -33,6 +33,12 @@ export type ConProject = {
   openIssues: number;
   delays: number;
   reportToday?: ReportStatus | null;
+  /** Admin: spent so far (wages, materials bought, expenses, subcontractor bills) and % of the budget. */
+  spent?: number | null;
+  budgetPct?: number | null;
+  /** Ask for a photo of the workers with attendance. */
+  attendancePhoto?: boolean;
+  hasSiteLocation?: boolean;
 };
 export type ConTotals = {
   activeProjects: number;
@@ -46,9 +52,20 @@ export type ConTotals = {
 };
 export type ConProjects = { projects: ConProject[]; totals: ConTotals; isAdmin: boolean };
 
-export type StockRow = { materialId: number; name: string; unit: string; received: number; used: number; wasted: number; balance: number };
+export type StockRow = {
+  materialId: number; name: string; unit: string; received: number; used: number; wasted: number; balance: number;
+  /** Warn below this; low = the balance is under it. */
+  minStock?: number | null; low?: boolean;
+};
+export type CostSplit = { labour: number; materials: number; expenses: number; subcontract: number };
 export type ProjectDashboard = {
-  project: Pick<ConProject, "id" | "name" | "code" | "clientName" | "address" | "city" | "startDate" | "endDate" | "budget" | "status" | "progressPct">;
+  project: Pick<ConProject, "id" | "name" | "code" | "clientName" | "address" | "city" | "startDate" | "endDate" | "budget" | "status" | "progressPct"> & {
+    attendancePhoto?: boolean;
+    hasSiteLocation?: boolean;
+  };
+  /** Admin only. */
+  costs?: (CostSplit & { spent: number; budgetPct?: number | null }) | null;
+  lowStock?: number;
   today: { present: number; halfDay: number; absent: number; labour: number; report?: ReportStatus | null; reportId?: number | null };
   labourWeek: number;
   labourMonth: number;
@@ -89,7 +106,12 @@ export type AttendanceRow = {
   wage?: number | null;
   note?: string | null;
 };
-export type AttendanceDay = { projectId: number; date: string; items: AttendanceRow[]; present: number; halfDay: number; absent: number; labour: number };
+/** Where the phone was when the day's attendance was saved (admin). */
+export type AttendanceProof = { id: number; by: string; takenAt: string; distanceM?: number | null; accuracyM?: number | null; lat?: number | null; lng?: number | null };
+export type AttendanceDay = {
+  projectId: number; date: string; items: AttendanceRow[]; present: number; halfDay: number; absent: number; labour: number;
+  attendancePhoto?: boolean; hasSiteLocation?: boolean; proofs?: AttendanceProof[]; attendancePhotos?: number;
+};
 
 export type ReportStatus = "Draft" | "Submitted" | "Approved";
 export type DailyReport = {
@@ -135,7 +157,7 @@ export type ReportListRow = {
   submittedDt?: string | null;
 };
 
-export type ConMaterial = { id: number; clientRef: string; name: string; unit: string; category?: string | null };
+export type ConMaterial = { id: number; clientRef: string; name: string; unit: string; category?: string | null; minStock?: number | null };
 export type TxnKind = "Received" | "Used" | "Wasted" | "Returned";
 export type MaterialTxn = {
   id: number;
@@ -325,7 +347,7 @@ export const syncConstruction = (ops: { op: string; data: unknown }[]) =>
 
 // ---------------------------------------------------------------- photos
 
-export type PhotoEntity = "Site" | "Report" | "Task" | "Material";
+export type PhotoEntity = "Site" | "Report" | "Task" | "Material" | "Attendance";
 export type ConPhoto = {
   id: number;
   clientRef: string;
@@ -440,7 +462,7 @@ export const deletePayment = (id: number) => call<{ id: number }>("post", `${R}D
 
 // ---------------------------------------------------------------- timeline and weekly / monthly report
 
-export type ConEventType = "attendance" | "report" | "approved" | "delay" | "material" | "task" | "issue" | "done" | "photo" | "payment";
+export type ConEventType = "attendance" | "report" | "approved" | "delay" | "material" | "task" | "issue" | "done" | "photo" | "payment" | "expense" | "bill";
 export type ConEvent = { at: string; type: ConEventType; title: string; detail?: string | null; by?: string | null };
 export const getTimeline = (projectId: number, days = 14) =>
   cachedGet<{ project: { id: number; name: string }; since: string; items: ConEvent[] }>("Timeline", { projectId, days });
@@ -452,7 +474,11 @@ export type PeriodReport = {
   progressFrom?: number | null;
   progressTo: number;
   days: { date: string; present: number; half: number; wages: number }[];
-  totals: { workDays: number; manDays: number; labour: number; materialCost: number; photos: number; reports: number; tasksDone: number; issuesResolved: number; openIssues: number };
+  totals: {
+    workDays: number; manDays: number; labour: number; materialCost: number; expenses?: number; subcontract?: number;
+    photos: number; reports: number; tasksDone: number; issuesResolved: number; openIssues: number;
+  };
+  expenses?: { category: string; amount: number }[];
   materials: { name: string; unit: string; received: number; used: number; wasted: number; cost: number }[];
   reports: { reportDate: string; status: ReportStatus; weather?: string | null; workDone?: string | null; delays?: string | null; progressPct?: number | null }[];
   done: { kind: TaskKind; title: string; doneDt: string }[];
@@ -500,3 +526,75 @@ export const getConPlan = () =>
     plan: "Free trial", cycle: "trial", paid: false, endDate: "", daysLeft: 0, ended: false, trialDays: 30,
     prices: { monthly: 399, yearly: 3990, yearlySaving: 798 }, whatsapp: "918050386769", isAdmin: true,
   }));
+
+// ---------------------------------------------------------------- other site expenses
+
+export type ConExpense = {
+  id: number;
+  clientRef: string;
+  projectId: number;
+  project: string;
+  expenseDate: string;
+  category: string;
+  amount: number;
+  paidTo?: string | null;
+  method?: string | null;
+  reference?: string | null;
+  note?: string | null;
+  createdBy?: string | null;
+};
+export type ExpenseList = { items: ConExpense[]; total: number; byCategory: { category: string; amount: number; count: number }[]; categories: string[] };
+export const EXPENSE_CATEGORIES = ["Machinery", "Transport", "Fuel", "Tools", "Food", "Utilities", "Rent", "Petty cash", "Other"];
+export const getExpenses = (params: { projectId?: number; from?: string; to?: string }) =>
+  cachedGet<ExpenseList>("Expenses", params, async () => ({ items: [], total: 0, byCategory: [], categories: EXPENSE_CATEGORIES }));
+export const deleteExpense = (id: number) => call<{ id: number }>("post", `${R}DeleteExpense`, { id });
+
+// ---------------------------------------------------------------- costs against the budget (admin)
+
+export type CostSite = CostSplit & {
+  id: number; name: string; status: string; budget?: number | null; progressPct: number; spent: number; budgetPct?: number | null; left?: number | null;
+};
+export type CostsAll = { sites: CostSite[]; totals: CostSplit & { budget: number; spent: number; overBudget: number } };
+export type CostsSite = CostSplit & {
+  project: { id: number; name: string; budget?: number | null; progressPct: number; startDate?: string | null; endDate?: string | null };
+  spent: number;
+  budgetPct?: number | null;
+  left?: number | null;
+  byCategory: { category: string; amount: number }[];
+  topMaterials: { material: string; amount: number }[];
+  bySubcontractor: { name: string; amount: number }[];
+  months: (CostSplit & { month: string; total: number })[];
+};
+export const getCostsAll = () => cachedGet<CostsAll>("Costs");
+export const getCostsSite = (projectId: number) => cachedGet<CostsSite>("Costs", { projectId });
+
+// ---------------------------------------------------------------- subcontractors and suppliers (admin)
+
+export type PartyType = "Subcontractor" | "Supplier";
+export type Party = { name: string; billed: number; paid: number; due: number; entries: number; sites: string[]; lastDate?: string | null };
+export type PartyList = { type: PartyType; items: Party[]; totals: { billed: number; paid: number; due: number } };
+export type PartyLine = {
+  kind: "bill" | "purchase" | "payment";
+  id: number;
+  date: string;
+  site?: string | null;
+  text: string;
+  reference?: string | null;
+  billed: number;
+  paid: number;
+  by?: string | null;
+};
+export type PartyLedger = { type: PartyType; name: string; lines: PartyLine[]; billed: number; paid: number; due: number };
+export const getParties = (type: PartyType) => cachedGet<PartyList>("Parties", { type });
+export const getPartyLedger = (type: PartyType, name: string) => call<PartyLedger>("get", `${R}PartyLedger`, undefined, { type, name });
+export const deletePartyEntry = (kind: "bill" | "payment", id: number) => call<{ id: number }>("post", `${R}DeletePartyEntry`, { id }, { kind });
+
+// ---------------------------------------------------------------- low stock, site location, history
+
+export const setMinStock = (materialId: number, minStock: number | null) =>
+  call<{ id: number; minStock?: number | null }>("post", `${R}SetMinStock`, { materialId, minStock });
+export const setSiteLocation = (projectId: number, lat: number | null, lng: number | null) =>
+  call<{ id: number }>("post", `${R}SetSiteLocation`, { projectId, lat, lng });
+
+export type ConChange = { id: number; entity: string; action: string; detail?: string | null; changedAt: string; by?: string | null; site?: string | null };
+export const getHistory = (projectId?: number, days = 30) => call<ConChange[]>("get", `${R}History`, undefined, { projectId, days });

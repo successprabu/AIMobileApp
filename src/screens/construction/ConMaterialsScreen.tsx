@@ -1,13 +1,13 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useIsFocused } from "@react-navigation/native";
-import { ActivityIndicator, Alert, AppState, RefreshControl, ScrollView, View } from "react-native";
+import { ActivityIndicator, Alert, AppState, Pressable, RefreshControl, ScrollView, View } from "react-native";
 import { Button, Chip, FAB, SegmentedButtons, Snackbar, Text, TextInput } from "react-native-paper";
 import type { MainStackProps } from "../../navigation/types";
 import { useAppTheme } from "../../hooks/useAppTheme";
 import { useAuth } from "../../context/AuthContext";
 import { useTx } from "../../i18n/site";
 import {
-  dayKey, getMaterialsOverview, newRef, reverseMaterialTxn,
+  dayKey, getMaterialsOverview, newRef, reverseMaterialTxn, setMinStock,
   type MaterialTxn, type StockRow, type TxnKind,
 } from "../../api/construction";
 import { pendingCon, pendingMaterials, saveCon } from "../../construction/conQueue";
@@ -55,6 +55,22 @@ export default function ConMaterialsScreen({ navigation, route }: MainStackProps
   const [message, setMessage] = useState("");
   const latestLoad = useRef<{ pending: boolean } | null>(null);
   const { cheer, cheerNode } = useCheer();
+  /** Setting a material's low-stock level. */
+  const [minEdit, setMinEdit] = useState<{ row: StockRow; value: string } | null>(null);
+  const [minSaving, setMinSaving] = useState(false);
+  const saveMin = async () => {
+    if (!minEdit) return;
+    const v = minEdit.value.trim() ? Number(minEdit.value) : null;
+    if (v != null && !(v >= 0)) return setMessage(tx("Enter a number from 0 up."));
+    setMinSaving(true);
+    const r = await setMinStock(minEdit.row.materialId, v);
+    setMinSaving(false);
+    setMessage(tx(r.message));
+    if (r.ok) {
+      setMinEdit(null);
+      void load(true);
+    }
+  };
 
   useLayoutEffect(() => navigation.setOptions({ title: tx("Materials") }), [navigation, tx]);
 
@@ -177,16 +193,23 @@ export default function ConMaterialsScreen({ navigation, route }: MainStackProps
                   <Text style={{ color: c.textMuted, width: 80, textAlign: "right", fontSize: 12 }}>{tx("Balance")}</Text>
                 </View>
                 {stock.map((s) => (
-                  <View key={s.materialId} style={[styles.row, { borderColor: c.border }]}>
+                  <Pressable key={s.materialId} style={[styles.row, { borderColor: c.border }]} accessibilityRole="button"
+                    accessibilityLabel={`${s.name}: ${tx("Low-stock warning")}`} onPress={() => setMinEdit({ row: s, value: s.minStock ? String(s.minStock) : "" })}>
                     <View style={{ flex: 1 }}>
-                      <Text style={{ color: c.text, fontWeight: "700" }}>{s.name}</Text>
-                      <Text style={{ color: c.textMuted, fontSize: 12 }}>{s.unit}{s.wasted ? ` · ${tx("Wasted")} ${fmtQty(s.wasted)}` : ""}</Text>
+                      <Text style={{ color: c.text, fontWeight: "700" }}>{s.name}{s.low ? " ⚠️" : ""}</Text>
+                      <Text style={{ color: s.low ? CON.red : c.textMuted, fontSize: 12, fontWeight: s.low ? "700" : "400" }}>
+                        {s.unit}{s.wasted ? ` · ${tx("Wasted")} ${fmtQty(s.wasted)}` : ""}
+                        {s.minStock ? ` · ${s.low ? tx("Low") : tx("Alert below")} ${fmtQty(s.minStock)}` : ""}
+                      </Text>
                     </View>
                     <Text style={{ color: c.text, width: 64, textAlign: "right" }}>{fmtQty(s.received)}</Text>
                     <Text style={{ color: c.text, width: 64, textAlign: "right" }}>{fmtQty(s.used)}</Text>
-                    <Text style={{ color: s.balance < 0 ? CON.red : c.text, width: 80, textAlign: "right", fontWeight: "900" }}>{fmtQty(s.balance)}</Text>
-                  </View>
+                    <Text style={{ color: s.balance < 0 || s.low ? CON.red : c.text, width: 80, textAlign: "right", fontWeight: "900" }}>{fmtQty(s.balance)}</Text>
+                  </Pressable>
                 ))}
+                <Text style={{ color: c.textMuted, fontSize: 12, marginTop: 8 }}>
+                  📦 {tx("Tap a material to be told when it runs low.")}
+                </Text>
               </>
             )}
           </Card>
@@ -279,6 +302,21 @@ export default function ConMaterialsScreen({ navigation, route }: MainStackProps
             )}
             <TextInput mode="outlined" label={tx("Note (optional)")} value={form.note} onChangeText={(v) => setForm({ ...form, note: v })} maxLength={200} />
             <Button mode="contained" buttonColor={kind?.color ?? CON.accent} onPress={save} loading={saving} disabled={saving} contentStyle={{ height: 48 }} style={{ borderRadius: 12 }}>
+              {tx("Save")}
+            </Button>
+          </View>
+        )}
+      </Sheet>
+      <Sheet visible={!!minEdit} title={minEdit ? `📦 ${minEdit.row.name}` : ""} onClose={() => !minSaving && setMinEdit(null)}>
+        {minEdit && (
+          <View style={{ gap: 12 }}>
+            <Text style={{ color: c.text }}>
+              {tx("Warn me when the stock on a site falls below")} ({minEdit.row.unit}). {tx("Leave it empty for no warning.")}
+            </Text>
+            <TextInput mode="outlined" label={`${tx("Alert below")} (${minEdit.row.unit})`} keyboardType="decimal-pad" value={minEdit.value} autoFocus
+              onChangeText={(v) => setMinEdit({ ...minEdit, value: v.replace(/[^0-9.]/g, "") })} />
+            <Text style={{ color: c.textMuted, fontSize: 12 }}>{tx("Now on this site")}: {fmtQty(minEdit.row.balance)} {minEdit.row.unit}</Text>
+            <Button mode="contained" buttonColor={CON.accent} onPress={() => void saveMin()} loading={minSaving} disabled={minSaving} style={{ borderRadius: 12 }}>
               {tx("Save")}
             </Button>
           </View>

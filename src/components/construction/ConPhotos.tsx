@@ -45,10 +45,11 @@ export default function ConPhotos({ projectId, date, entity = "Site", entityId, 
   const [busy, setBusy] = useState("");
   const [open, setOpen] = useState<Shown | null>(null);
 
-  const match = entity === "Task" || entity === "Material" ? { entity, entityId } : { date };
+  // Task and material photos belong to their item; attendance photos to their day; other photos to the day.
+  const match = entity === "Task" || entity === "Material" ? { entity, entityId } : entity === "Attendance" ? { date, entity } : { date };
 
   const load = useCallback(async () => {
-    const r = await getPhotos(projectId, entity === "Task" || entity === "Material" ? { entity, entityId } : { date });
+    const r = await getPhotos(projectId, entity === "Task" || entity === "Material" ? { entity, entityId } : entity === "Attendance" ? { date, entity } : { date });
     setSaved(r.ok ? r.data ?? [] : []);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [projectId, date, entity, entityId]);

@@ -97,6 +97,12 @@ export default function ConstructionHomeScreen() {
                 {isAdmin && <Stat icon="cash" value={formatInr(t.labourToday)} label={tx("Labour today")} color={CON.green} />}
                 <Stat icon="alert-octagon-outline" value={t.openIssues} label={tx("Open issues")} color={t.delays ? CON.red : CON.amber} />
                 <Stat icon="file-document-alert-outline" value={t.reportsMissing} label={tx("Sites without today's report")} color={CON.sky} />
+                {isAdmin && (
+                  <Stat icon="chart-donut" value={tx("Costs")} label={tx("Budget and costs")} color={CON.red} onPress={() => navigation.navigate("ConCosts")} />
+                )}
+                {isAdmin && (
+                  <Stat icon="handshake-outline" value={tx("Dues")} label={tx("Subcontractors and suppliers")} color="#7c3aed" onPress={() => navigation.navigate("ConParties")} />
+                )}
                 {isAdmin && t.reportsToApprove > 0 && (
                   <Stat icon="check-decagram-outline" value={t.reportsToApprove} label={tx("Reports to approve")} color={CON.green}
                     onPress={() => navigation.navigate("ConReports", { status: "Submitted" })} />
@@ -162,6 +168,9 @@ function ProjectCard({ p, isAdmin, onPress }: { p: ConProject; isAdmin: boolean;
         <Mini icon="clipboard-check-outline" text={tx("{{n}} tasks", { n: p.openTasks })} />
         <Mini icon="alert-octagon-outline" text={tx("{{n}} issues", { n: p.openIssues })} color={p.delays ? CON.red : undefined} />
         <Mini icon="notebook-edit-outline" text={p.reportToday ? tx(p.reportToday) : tx("No report today")} color={reportColor(p.reportToday)} />
+        {isAdmin && p.budgetPct != null && (
+          <Mini icon="bank-outline" text={`${p.budgetPct}% ${tx("of budget")}`} color={p.budgetPct >= 100 ? CON.red : p.budgetPct >= 80 ? CON.amber : CON.green} />
+        )}
       </View>
     </Pressable>
   );
