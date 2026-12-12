@@ -45,6 +45,7 @@ export const APP_MENU: { key: string; titleKey: string; accent: string; items: M
       { screen: "MahalStaff", titleKey: "mahalStaff", roles: ["MU"] },
       { screen: "MahalReviews", titleKey: "mahalReviews", roles: ["MU", "MS"] },
       { screen: "MahalReports", titleKey: "mahalReports", roles: ["MU"] },
+      { screen: "MahalPlan", titleKey: "Plans and prices", roles: ["MU"] },
       { screen: "AddMoitechCustomer", titleKey: "addMoiTechCustomer", roles: ["MU"] },
     ],
   },

@@ -15,6 +15,7 @@ import { listFollowUps } from "../../api/mahalAi";
 import { formatCount, formatInr } from "../../utils/formatCurrency";
 import RemindersCard from "../../components/mahal/RemindersCard";
 import { useTx } from "../../i18n/site";
+import { getMahalPlan, type MahalPlan } from "../../api/moiPlans";
 
 type Nav = NativeStackNavigationProp<MainStackParamList>;
 
@@ -29,11 +30,13 @@ export default function MahalDashboardScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [message, setMessage] = useState("");
+  const [plan, setPlan] = useState<MahalPlan | null>(null);
   const tx = useTx();
   // Staff logins (manager) don't see income or hall settings.
   const staff = user?.userType === "MS" || !!s?.isStaff;
 
   const load = useCallback(async () => {
+    void getMahalPlan().then((r) => setPlan(r.ok && r.data ? r.data : null));
     const r = await getMahalSummary();
     setLoading(false);
     setRefreshing(false);
@@ -56,6 +59,17 @@ export default function MahalDashboardScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: c.background }}>
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); void load(); }} />}>
+        {plan && !plan.paid && (plan.ended || plan.daysLeft <= 7) && (
+          <Pressable onPress={() => navigation.navigate("MahalPlan")}
+            style={{ backgroundColor: plan.ended ? "#fee2e2" : "#fef3c7", borderRadius: 14, padding: 12, marginBottom: 12 }}>
+            <Text style={{ color: "#7c2d12", fontWeight: "800" }}>
+              {plan.ended
+                ? `⏰ ${tx("Your free month has ended. Choose a plan to add or confirm bookings. Everything else keeps working.")}`
+                : `⏳ ${tx("{{n}} days left", { n: plan.daysLeft })} · ${tx("Choose a plan to keep adding bookings.")}`}
+            </Text>
+            <Text style={{ color: "#7c2d12", marginTop: 4, textDecorationLine: "underline" }}>{tx("Plans and prices")} →</Text>
+          </Pressable>
+        )}
         <WelcomeBanner label="Welcome back" name={name} role="Your mahal at a glance" productId="mahal">
           <View style={{ flexDirection: "row", gap: 10, marginTop: 16 }}>
             <Button mode="contained" buttonColor="#fff" textColor={c.primary} icon="plus" style={styles.heroBtn} onPress={() => navigation.navigate("BookingForm", {})} disabled={s?.mahalCount === 0}>

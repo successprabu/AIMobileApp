@@ -5,7 +5,8 @@ import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useFocusEffect, useNavigation, useRoute } from "@react-navigation/native";
 import { useAppTheme } from "../../hooks/useAppTheme";
 import { useTx } from "../../i18n/site";
-import { forgetPrintBrand, getBrand, getMoiPlans, passOrder, planOrder, saveBrand, type Brand, type MoiPlanInfo } from "../../api/moiPlans";
+import { autoPayStart, forgetPrintBrand, getBrand, getMoiPlans, passOrder, planOrder, saveBrand, type Brand, type MoiPlanInfo } from "../../api/moiPlans";
+import AutoPayStatus from "../../components/AutoPayStatus";
 import { MOI_COMPARE, MOI_PLANS, PASS_TERMS } from "../../constants/moiPlans";
 import { moiStyles, dayText } from "./moiUi";
 import InvoiceList from "../../components/InvoiceList";
@@ -115,6 +116,7 @@ export default function MoiPlansScreen() {
           </View>
         )}
 
+        {info?.owner && <AutoPayStatus product="moitech" />}
         {info?.owner && <InvoiceList product="moitech" />}
 
         {MOI_PLANS.map((p) => (
@@ -136,10 +138,19 @@ export default function MoiPlansScreen() {
               </View>
             ))}
             {info?.owner && !info.active && (p.id === "standard" || p.id === "premium") && (
-              <Button mode="contained" buttonColor={p.color} style={{ marginTop: 12, borderRadius: 12 }} loading={busy === p.id} disabled={!!busy}
-                onPress={() => void openPay(() => planOrder(p.id as "standard" | "premium"), p.id)}>
-                {tx(p.id === "standard" ? "Choose Standard" : "Choose Premium")}
-              </Button>
+              <View style={{ marginTop: 12, gap: 8 }}>
+                <Button mode="contained" buttonColor={p.color} style={{ borderRadius: 12 }} loading={busy === p.id} disabled={!!busy}
+                  onPress={() => void openPay(() => planOrder(p.id as "standard" | "premium"), p.id)}>
+                  {`${tx(p.id === "standard" ? "Choose Standard" : "Choose Premium")} · ${tx("Pay once")}`}
+                </Button>
+                <Button mode="outlined" icon="autorenew" textColor={p.color} style={{ borderRadius: 12, borderColor: p.color }} loading={busy === `${p.id}-auto`} disabled={!!busy}
+                  onPress={() => void openPay(async () => {
+                    const r = await autoPayStart(p.id, "yearly");
+                    return { ok: r.ok, message: r.message, data: r.data ? { payUrl: r.data.payUrl } : undefined };
+                  }, `${p.id}-auto`)}>
+                  {tx("AutoPay: renews every year")}
+                </Button>
+              </View>
             )}
             {info?.owner && info.active && info.tier === "Standard" && p.id === "premium" && (
               <Button mode="contained" buttonColor={p.color} style={{ marginTop: 12, borderRadius: 12 }} loading={busy === p.id} disabled={!!busy}

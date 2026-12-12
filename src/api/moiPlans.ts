@@ -49,6 +49,24 @@ export const planOrder = (plan: "standard" | "premium") =>
 export const appOrder = (plan: string, billingCycle: "monthly" | "yearly") =>
   call<{ orderId: string; payUrl: string }>("post", "Payment/apporder", { plan, billingCycle });
 
+/** Turns on AutoPay for a plan: returns the pay page link to open in the browser. */
+export const autoPayStart = (plan: string, billingCycle: "monthly" | "yearly") =>
+  call<{ subscriptionId: string; payUrl: string }>("post", "AutoPay/AppStart", { plan, billingCycle });
+
+export type AutoPayRow = { plan: string; billingCycle: string; amount: number; status: string; currentEnd?: string | null };
+/** AutoPay of one product for the signed-in owner (null when none). */
+export const myAutoPay = (product: "moitech" | "mahal" | "construction") =>
+  call<{ autoPay: AutoPayRow | null }>("get", `AutoPay/Mine?product=${product}`);
+export const stopAutoPay = (product: "moitech" | "mahal" | "construction") =>
+  call<{ status: string }>("post", `AutoPay/Cancel?product=${product}`);
+export const autoPayIsOn = (a?: AutoPayRow | null) => !!a && ["authenticated", "active", "pending"].includes(a.status);
+
+export type MahalPlan = {
+  plan: string; cycle: string; paid: boolean; endDate: string; daysLeft: number; ended: boolean; trialDays: number;
+  monthly: number; yearly: number; yearlySaving: number; autoPay: boolean; isOwner: boolean;
+};
+export const getMahalPlan = () => call<MahalPlan>("get", "MahalBooking/Plan");
+
 export type Invoice = { orderId: string; number: string; date: string; item: string; amount: number; url: string };
 /** The signed-in owner's paid plans and passes with invoice links (one product). */
 export const myInvoices = (product: "moitech" | "mahal" | "construction") => call<Invoice[]>("get", `Payment/myinvoices?product=${product}`);

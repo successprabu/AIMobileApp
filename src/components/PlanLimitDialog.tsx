@@ -4,7 +4,7 @@ import { Button, Dialog, Portal, Text } from "react-native-paper";
 import { useTx } from "../i18n/site";
 import { navigationRef } from "../navigation/navRef";
 
-type Refusal = { message?: string; data?: { code?: string; reason?: string; functionId?: number; passPrice?: number; receipts?: number; receiptLimit?: number } };
+type Refusal = { message?: string; data?: { code?: string; reason?: string; product?: string; functionId?: number; passPrice?: number; receipts?: number; receiptLimit?: number } };
 
 const listeners = new Set<(r: Refusal) => void>();
 let installed = false;
@@ -30,6 +30,8 @@ function install() {
 }
 
 const TITLES: Record<string, string> = {
+  mahal_trial_ended: "Your free month has ended",
+  mahal_plan_ended: "Your plan has ended",
   premium_feature: "A Premium feature",
   helper_limit: "Helper limit reached",
   paid_feature: "Comes with Standard and Premium",
@@ -58,7 +60,8 @@ export default function PlanLimitDialog() {
   const openPlans = () => {
     setInfo(null);
     if (navigationRef.isReady())
-      (navigationRef as unknown as { navigate: (n: string, p?: object) => void }).navigate("Home", { screen: "MoiPlans", params: { functionId: d.functionId || undefined } });
+      (navigationRef as unknown as { navigate: (n: string, p?: object) => void }).navigate("Home",
+        d.product === "mahal" ? { screen: "MahalPlan" } : { screen: "MoiPlans", params: { functionId: d.functionId || undefined } });
   };
 
   return (
