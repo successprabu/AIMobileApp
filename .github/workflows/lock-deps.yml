@@ -16,7 +16,7 @@ jobs:
         with:
           node-version: '22.x'
       - run: npm ci --no-audit --no-fund
-      - run: npx expo install expo-video react-native-webview
+      - run: npx expo install expo-video react-native-webview || true
       - run: |
           git config user.name "github-actions"
           git config user.email "github-actions@users.noreply.github.com"

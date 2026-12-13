@@ -31,7 +31,8 @@
         "USE_FINGERPRINT",
         "READ_CONTACTS",
         "ACCESS_COARSE_LOCATION",
-        "ACCESS_FINE_LOCATION"
+        "ACCESS_FINE_LOCATION",
+        "MODIFY_AUDIO_SETTINGS"
       ],
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
@@ -80,7 +81,8 @@
         {
           "contactsPermission": "Allow My Success to pick people from your contacts for invitations and moi lists."
         }
-      ]
+      ],
+      "expo-video"
     ],
     "scheme": "mysuccess"
   }
