@@ -19,6 +19,7 @@ export const APP_MENU: { key: string; titleKey: string; accent: string; items: M
     items: [
       { screen: "Dashboard", titleKey: "dashboard", roles: ALL },
       { screen: "Community", titleKey: "community", roles: ALL },
+      { screen: "Live", titleKey: "liveVideos", roles: ["SU", "AU", "NU", "MU", "MS"] },
     ],
   },
   {

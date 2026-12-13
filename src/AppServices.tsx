@@ -131,6 +131,8 @@ export default function AppServices() {
           : data.screen === "con-home" ? ["Dashboard", {}]
           : data.screen === "con-tasks" && projectId ? ["ConTasks", { projectId, kind: data.kind === "Issue" ? "Issue" : "Task" }]
           : data.screen === "social-post" && Number(data.postId) ? ["Post", { postId: Number(data.postId) }]
+          // Live video ("X is live", or a report for the super admin).
+          : data.screen === "live" ? (Number(data.streamId) ? ["LiveWatch", { ids: [Number(data.streamId)] }] : ["Live", {}])
           : null;
         const screen = data.screen === "guest-entries" ? "GuestEntries" : data.screen === "mahal-bookings" ? "MahalBookings" : data.screen === "support" ? "Help" : data.screen === "moi-return" ? "MoiReturn"
           // Plan ending soon (PlanEndingReminderJob): the product's plan screen.

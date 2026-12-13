@@ -11,6 +11,9 @@ import MoiFamilyScreen from "../screens/moitech/MoiFamilyScreen";
 import MoiReturnScreen from "../screens/moitech/MoiReturnScreen";
 import SummaryCardScreen from "../screens/moitech/SummaryCardScreen";
 import CommunityScreen from "../screens/social/CommunityScreen";
+import LiveScreen from "../screens/live/LiveScreen";
+import LiveWatchScreen from "../screens/live/LiveWatchScreen";
+import GoLiveScreen from "../screens/live/GoLiveScreen";
 import PostScreen from "../screens/social/PostScreen";
 import NewPostScreen from "../screens/social/NewPostScreen";
 import MoiBookScreen from "../screens/moitech/MoiBookScreen";
@@ -127,6 +130,9 @@ export default function MainStackNavigator() {
       <Stack.Screen name="MoiReturn" component={MoiReturnScreen} />
       <Stack.Screen name="SummaryCard" component={SummaryCardScreen} />
       <Stack.Screen name="Community" component={CommunityScreen} />
+      <Stack.Screen name="Live" component={LiveScreen} />
+      <Stack.Screen name="LiveWatch" component={LiveWatchScreen} />
+      <Stack.Screen name="GoLive" component={GoLiveScreen} />
       <Stack.Screen name="Post" component={PostScreen} />
       <Stack.Screen name="NewPost" component={NewPostScreen} />
       <Stack.Screen name="MoiBook" component={MoiBookScreen} />
