@@ -13,7 +13,7 @@ export default function LivePlayer({ url, muted, style }: { url: string; muted: 
   }, [player, muted]);
   return (
     <View style={[{ backgroundColor: "#000" }, style]}>
-      <VideoView player={player} style={{ flex: 1 }} contentFit="contain" nativeControls={false} />
+      <VideoView player={player} style={{ flex: 1 }} contentFit="contain" nativeControls={false} surfaceType="textureView" />
     </View>
   );
 }
